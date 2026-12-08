@@ -1,72 +1,15 @@
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { SubmissionStatus } from "@prisma/client";
+import { z } from "zod";
+import { requireApiUser } from "@/server/auth/guards";
+import { handler, parseQuery, serialize } from "@/server/http";
+import { globalLeaderboard } from "@/server/services/leaderboard";
 
-export async function GET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const period = searchParams.get("period") || "all"; // all, 30d, 7d
+const q = z.object({
+  metric: z.enum(["views", "earnings", "clips"]).default("views"),
+  period: z.enum(["7", "30", "90", "all"]).default("30"),
+});
 
-    let dateFilter: Date | undefined;
-    if (period === "7d") {
-      dateFilter = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    } else if (period === "30d") {
-      dateFilter = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    }
-
-    const approvedSubmissions = await prisma.submission.findMany({
-      where: {
-        status: SubmissionStatus.APPROVED,
-        ...(dateFilter ? { reviewed_at: { gte: dateFilter } } : {}),
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            avatar_url: true,
-          },
-        },
-      },
-    });
-
-    const userMap = new Map<
-      string,
-      {
-        userId: string;
-        username: string;
-        avatarUrl: string | null;
-        eligibleViews: number;
-        earnings: number;
-        approvedClips: number;
-      }
-    >();
-
-    for (const sub of approvedSubmissions) {
-      const existing = userMap.get(sub.user_id) || {
-        userId: sub.user.id,
-        username: sub.user.username,
-        avatarUrl: sub.user.avatar_url,
-        eligibleViews: 0,
-        earnings: 0,
-        approvedClips: 0,
-      };
-
-      existing.eligibleViews += sub.current_views;
-      existing.earnings += Number(sub.current_earnings);
-      existing.approvedClips += 1;
-      userMap.set(sub.user_id, existing);
-    }
-
-    const globalLeaderboard = Array.from(userMap.values())
-      .sort((a, b) => b.eligibleViews - a.eligibleViews)
-      .map((entry, index) => ({
-        rank: index + 1,
-        ...entry,
-      }));
-
-    return NextResponse.json({ data: globalLeaderboard });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Failed to fetch global leaderboard" }, { status: 500 });
-  }
-}
+export const GET = handler(async (req) => {
+  await requireApiUser();
+  const { metric, period } = parseQuery(req, q);
+  return serialize({ items: await globalLeaderboard(metric, period === "all" ? null : Number(period)) });
+});

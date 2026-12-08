@@ -1,132 +1,22 @@
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/auth";
-import { UserRole, SubmissionStatus, Platform, Prisma } from "@prisma/client";
+import { z } from "zod";
+import { requireApiRole, STAFF } from "@/server/auth/guards";
+import { handler, parseQuery, serialize } from "@/server/http";
+import { offsetQuery, skipTake } from "@/server/pagination";
+import { listForReview } from "@/server/services/submissions";
 
-export async function GET(request: Request) {
-  try {
-    const user = await requireRole([UserRole.MANAGER, UserRole.ADMIN]);
-    const { searchParams } = new URL(request.url);
+const reviewQuery = offsetQuery.extend({
+  campaignId: z.string().max(40).optional(),
+  platform: z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE"]).optional(),
+  status: z.enum(["PENDING", "APPROVED", "REJECTED", "PAUSED", "REMOVED"]).optional(),
+  clipper: z.string().trim().max(100).optional(),
+  search: z.string().trim().max(200).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+});
 
-    const campaignId = searchParams.get("campaign_id");
-    const platform = searchParams.get("platform") as Platform | null;
-    const status = searchParams.get("status") as SubmissionStatus | null;
-    const search = searchParams.get("search") || "";
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "15", 10);
-    const skip = (page - 1) * limit;
-
-    const { getAccessibleCampaignIdsForManager } = await import("@/lib/campaignAccess");
-    const managerCampaignIds = await getAccessibleCampaignIdsForManager(user.id);
-    if (managerCampaignIds.length === 0) {
-      return NextResponse.json({
-        data: [],
-        pagination: { page, limit, total: 0, totalPages: 0 },
-      });
-    }
-    if (campaignId && !managerCampaignIds.includes(campaignId)) {
-      return NextResponse.json({
-        data: [],
-        pagination: { page, limit, total: 0, totalPages: 0 },
-      });
-    }
-
-    const where: Prisma.SubmissionWhereInput = {
-      campaign_id: campaignId ? campaignId : { in: managerCampaignIds },
-      ...(platform ? { platform } : {}),
-      ...(status ? { status } : {}),
-      ...(search
-        ? {
-            OR: [
-              { user: { username: { contains: search, mode: "insensitive" } } },
-              { social_account: { username: { contains: search, mode: "insensitive" } } },
-              { post_url: { contains: search, mode: "insensitive" } },
-              { platform_post_id: { contains: search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
-
-    const [total, submissions] = await Promise.all([
-      prisma.submission.count({ where }),
-      prisma.submission.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: [{ submitted_at: "asc" }, { id: "asc" }],
-        include: {
-          campaign: {
-            select: {
-              id: true,
-              name: true,
-              brand_name: true,
-              cpm: true,
-              requirements: true,
-            },
-          },
-          user: {
-            select: {
-              id: true,
-              username: true,
-              avatar_url: true,
-              discord_id: true,
-            },
-          },
-          social_account: {
-            select: {
-              id: true,
-              username: true,
-              platform: true,
-              profile_url: true,
-              verification_status: true,
-            },
-          },
-          reviewer: {
-            select: {
-              id: true,
-              username: true,
-            },
-          },
-        },
-      }),
-    ]);
-
-    const formatted = submissions.map((s) => ({
-      id: s.id,
-      campaign: s.campaign,
-      clipper: s.user,
-      social_account: s.social_account,
-      platform: s.platform,
-      post_url: s.post_url,
-      platform_post_id: s.platform_post_id,
-      status: s.status,
-      current_views: s.current_views,
-      current_likes: s.current_likes,
-      current_comments: s.current_comments,
-      current_shares: s.current_shares,
-      current_saves: s.current_saves,
-      eligible_views: s.eligible_views,
-      current_earnings: Number(s.current_earnings),
-      rejection_reason: s.rejection_reason,
-      appeal_reason: s.appeal_reason,
-      appealed_at: s.appealed_at,
-      submitted_at: s.submitted_at,
-      reviewed_at: s.reviewed_at,
-      reviewer_username: s.reviewer?.username,
-      last_sync_status: s.last_sync_status,
-      created_at: s.created_at,
-    }));
-
-    return NextResponse.json({
-      data: formatted,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Failed to fetch manager submissions" }, { status: 500 });
-  }
-}
+/** Server-side filtered + paginated — never loads the full table into the browser (spec §79). */
+export const GET = handler(async (req) => {
+  await requireApiRole(STAFF);
+  const f = parseQuery(req, reviewQuery);
+  return serialize(await listForReview({ ...f, ...skipTake(f) }));
+});

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["sin1"],
+  "crons": [
+    { "path": "/api/cron/expire-campaigns", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/sync-approved-video-views", "schedule": "10 0 * * *" },
+    { "path": "/api/cron/check-campaign-budgets", "schedule": "40 0 * * *" },
+    { "path": "/api/cron/update-leaderboards", "schedule": "50 0 * * *" },
+    { "path": "/api/cron/send-notifications", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/refresh-social-tokens", "schedule": "10 1 * * *" },
+    { "path": "/api/cron/detect-suspicious-activity", "schedule": "20 1 * * *" },
+    { "path": "/api/cron/purge-expired-sessions", "schedule": "30 1 * * *" }
+  ]
+}

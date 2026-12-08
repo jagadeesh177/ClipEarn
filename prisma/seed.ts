@@ -1,157 +1,152 @@
-import { PrismaClient, UserRole, UserStatus, Platform, CampaignStatus, ViewEligibilityMode } from "@prisma/client";
+/**
+ * DEVELOPMENT SEED DATA — every row is marked isDevData=true.
+ *   npm run db:seed
+ * Refuses to run when NODE_ENV=production.
+ *
+ * Staff logins: demo-manager@clipearn.test / demo-admin@clipearn.test.
+ * The password comes from SEED_STAFF_PASSWORD, or a random one is generated and
+ * printed once. With DEV_LOGIN_ENABLED=true you can also use the one-click demo logins.
+ */
+import { PrismaClient, Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 
-const prisma = new PrismaClient();
+const db = new PrismaClient();
 
 async function main() {
-  console.log("Seeding ClipEarn database with authorized admins and standard campaigns...");
+  if (process.env.NODE_ENV === "production") throw new Error("Refusing to seed a production database.");
 
-  const hashedAronPassword = await bcrypt.hash("Aron@2006", 10);
-  const hashedJazzPassword = await bcrypt.hash("Jazz@2006", 10);
+  const password = process.env.SEED_STAFF_PASSWORD || randomBytes(12).toString("base64url");
+  const hash = await bcrypt.hash(password, 12);
 
-  // 1. Ensure Authorized Admins exist (safe upsert, preserves existing IDs and references)
-  const aronAdmin = await prisma.user.upsert({
-    where: { email: "aronyesh63@gmail.com" },
-    update: {
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      password_hash: hashedAronPassword,
-    },
+  const admin = await db.user.upsert({
+    where: { loginEmail: "demo-admin@clipearn.test" },
+    update: {},
+    create: { username: "Demo Admin", loginEmail: "demo-admin@clipearn.test", passwordHash: hash, role: "ADMIN", referralCode: "DEMOADM1", isDevData: true },
+  });
+  const manager = await db.user.upsert({
+    where: { loginEmail: "demo-manager@clipearn.test" },
+    update: {},
+    create: { username: "Demo Manager", loginEmail: "demo-manager@clipearn.test", passwordHash: hash, role: "MANAGER", referralCode: "DEMOMGR1", isDevData: true },
+  });
+  const clipper = await db.user.upsert({
+    where: { discordId: "dev-000000000000000001" },
+    update: {},
+    create: { discordId: "dev-000000000000000001", username: "Demo Clipper", role: "CLIPPER", referralCode: "DEMO4205", isDevData: true },
+  });
+
+  // A verified dev-mock account so the clipper can submit immediately in SOCIAL_PROVIDER_MODE=mock.
+  await db.socialAccount.upsert({
+    where: { userId_platform_platformUserId: { userId: clipper.id, platform: "TIKTOK", platformUserId: "mock_tiktok_democlipper" } },
+    update: {},
     create: {
-      username: "AronAdmin",
-      email: "aronyesh63@gmail.com",
-      password_hash: hashedAronPassword,
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      referral_code: "ADMINARON01",
+      userId: clipper.id,
+      platform: "TIKTOK",
+      platformUserId: "mock_tiktok_democlipper",
+      username: "democlipper",
+      profileUrl: "https://example.invalid/tiktok/democlipper",
+      verificationStatus: "VERIFIED",
+      verifiedAt: new Date(),
     },
   });
 
-  const jazzAdmin = await prisma.user.upsert({
-    where: { email: "easalajagadeesh@gmail.com" },
-    update: {
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      password_hash: hashedJazzPassword,
+  const campaigns: Prisma.CampaignCreateInput[] = [
+    {
+      name: "Steve Wynn #2",
+      brandName: "Steve Wynn (dev sample)",
+      description: "DEVELOPMENT SAMPLE. Clip the strongest 15–60 second moments from the provided long-form interview. Hook in the first two seconds, burned-in captions, vertical 9:16.",
+      cpm: new Prisma.Decimal("1"),
+      totalBudget: new Prisma.Decimal("10000"),
+      minimumViewsForPayout: 100_000,
+      allowedPlatforms: ["INSTAGRAM", "TIKTOK", "YOUTUBE"],
+      status: "ACTIVE",
+      requirements: {
+        requiredContent: ["Use footage from the provided interview only"],
+        requiredSpeaker: "Steve Wynn must be on screen or audible",
+        requiredHashtags: ["clipearn", "stevewynn"],
+        requiredMentions: [],
+        videoLength: "15–60 seconds",
+        captionRequirements: "Burned-in captions on every clip",
+        platformRequirements: "Vertical 9:16, posted publicly",
+        qualityRequirements: "1080p, no letterboxing",
+        watermarkRules: "No third-party editor watermarks",
+        contentRules: ["Strong hook in the first 2 seconds"],
+      },
+      prohibitedContent: ["Misleading edits that change the meaning of a quote", "Copyrighted music"],
+      createdBy: { connect: { id: manager.id } },
+      isDevData: true,
     },
-    create: {
-      username: "JagadeeshAdmin",
-      email: "easalajagadeesh@gmail.com",
-      password_hash: hashedJazzPassword,
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      referral_code: "ADMINJAZZ01",
+    {
+      name: "Indie Game Launch Trailer Cuts",
+      brandName: "Pixel Harbor (dev sample)",
+      description: "DEVELOPMENT SAMPLE. Short gameplay clips from the launch trailer with a call-to-action to wishlist.",
+      cpm: new Prisma.Decimal("2"),
+      totalBudget: new Prisma.Decimal("5000"),
+      minimumViewsForPayout: 50_000,
+      maximumViewsPerClip: 1_000_000,
+      allowedPlatforms: ["TIKTOK", "YOUTUBE"],
+      viewEligibilityMode: "FROM_APPROVAL",
+      status: "ACTIVE",
+      requirements: { requiredHashtags: ["pixelharbor"], requiredMentions: ["pixelharbor"], videoLength: "10–45 seconds", contentRules: ["End with the wishlist call-to-action"] },
+      prohibitedContent: ["Spoilers past chapter 1"],
+      createdBy: { connect: { id: manager.id } },
+      isDevData: true,
     },
-  });
+    {
+      name: "Fitness App Before/After",
+      brandName: "LiftLog (dev sample)",
+      description: "DEVELOPMENT SAMPLE. Motivational transformation clips featuring the app's workout tracker.",
+      cpm: new Prisma.Decimal("0.5"),
+      totalBudget: new Prisma.Decimal("2500"),
+      minimumViewsForPayout: 0,
+      allowedPlatforms: ["INSTAGRAM", "TIKTOK"],
+      viewEligibilityMode: "LIFETIME",
+      allowCrossCampaign: false,
+      status: "ACTIVE",
+      requirements: { requiredContent: ["Show the app on screen for at least 3 seconds"], requiredHashtags: ["liftlog"] },
+      prohibitedContent: ["Medical claims", "Before/after photos of minors"],
+      createdBy: { connect: { id: admin.id } },
+      isDevData: true,
+    },
+    {
+      name: "Podcast Highlights (Draft)",
+      brandName: "Late Night Pod (dev sample)",
+      description: "DEVELOPMENT SAMPLE draft campaign — not visible to clippers until published.",
+      cpm: new Prisma.Decimal("1.25"),
+      totalBudget: new Prisma.Decimal("3000"),
+      minimumViewsForPayout: 25_000,
+      allowedPlatforms: ["YOUTUBE", "INSTAGRAM"],
+      status: "DRAFT",
+      requirements: {},
+      prohibitedContent: [],
+      createdBy: { connect: { id: manager.id } },
+      isDevData: true,
+    },
+  ];
 
-  // 2. Ensure Official Campaigns exist
-  const existingSteve = await prisma.campaign.findFirst({
-    where: { name: "Steve Wynn #2" },
-  });
-
-  if (!existingSteve) {
-    await prisma.campaign.create({
-      data: {
-        name: "Steve Wynn #2",
-        brand_name: "Steve Wynn Media",
-        description:
-          "Create engaging short-form video clips highlighting the key lessons, luxury stories, and entrepreneurial advice from Steve Wynn interviews. Focus on dramatic hooks, clear captions, and high energy.",
-        image_url: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=600",
-        status: CampaignStatus.ACTIVE,
-        cpm: 1.00,
-        total_budget: 10000.00,
-        used_budget: 0.00,
-        minimum_views_for_payout: 100000,
-        maximum_views_per_clip: 2000000,
-        allowed_platforms: [Platform.INSTAGRAM, Platform.TIKTOK, Platform.YOUTUBE],
-        view_eligibility_mode: ViewEligibilityMode.FROM_SUBMISSION,
-        created_by: aronAdmin.id,
-        requirements: [
-          "Minimum 30 seconds length, maximum 90 seconds",
-          "Include #SteveWynn and #BusinessStrategy in caption",
-          "Must be vertical 9:16 high-definition video (1080x1920)",
-          "Clear audio with readable dynamic animated captions",
-          "Video must be posted on your verified connected account",
-        ],
-        prohibited_content: [
-          "No vulgar, discriminatory, or offensive language",
-          "No robotic AI voices with unedited stock footage",
-          "No misleading titles or scam/giveaway promises",
-          "Do not alter brand logos or claim personal association",
-        ],
-      },
-    });
-    console.log("Created Steve Wynn #2 campaign");
+  for (const data of campaigns) {
+    const existing = await db.campaign.findFirst({ where: { name: data.name, isDevData: true } });
+    if (existing) continue;
+    const c = await db.campaign.create({ data });
+    await db.campaignRateVersion.create({ data: { campaignId: c.id, cpm: c.cpm, createdById: c.createdById } });
   }
 
-  const existingApex = await prisma.campaign.findFirst({
-    where: { name: "Apex Energy Drink Launch" },
+  const steve = await db.campaign.findFirstOrThrow({ where: { name: "Steve Wynn #2", isDevData: true } });
+  await db.campaignMembership.upsert({
+    where: { campaignId_userId: { campaignId: steve.id, userId: clipper.id } },
+    update: {},
+    create: { campaignId: steve.id, userId: clipper.id },
   });
 
-  if (!existingApex) {
-    await prisma.campaign.create({
-      data: {
-        name: "Apex Energy Drink Launch",
-        brand_name: "Apex Nutrition Co.",
-        description:
-          "High-octane gym, workout, and gaming clips featuring Apex Energy drink product placement, can pop sounds, and energetic lifestyle moments.",
-        image_url: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600",
-        status: CampaignStatus.ACTIVE,
-        cpm: 1.50,
-        total_budget: 15000.00,
-        used_budget: 0.00,
-        minimum_views_for_payout: 50000,
-        allowed_platforms: [Platform.TIKTOK, Platform.INSTAGRAM],
-        created_by: aronAdmin.id,
-        requirements: [
-          "Show Apex Energy can prominently in first 3 seconds",
-          "Mention zero-sugar & natural caffeine benefits in caption",
-          "Include #ApexEnergy and #EnergyBoost",
-        ],
-        prohibited_content: ["No dangerous stunts", "No underage consumption depiction"],
-      },
-    });
-    console.log("Created Apex Energy Drink Launch campaign");
-  }
-
-  const existingCrypto = await prisma.campaign.findFirst({
-    where: { name: "CryptoPulse App Tour" },
-  });
-
-  if (!existingCrypto) {
-    await prisma.campaign.create({
-      data: {
-        name: "CryptoPulse App Tour",
-        brand_name: "CryptoPulse Global",
-        description:
-          "Educational breakdown of CryptoPulse's zero-fee trading features, AI portfolio alerts, and instant withdrawals.",
-        image_url: "https://images.unsplash.com/photo-1621416894569-0f39ed31d247?w=600",
-        status: CampaignStatus.ACTIVE,
-        cpm: 2.00,
-        total_budget: 25000.00,
-        used_budget: 0.00,
-        minimum_views_for_payout: 25000,
-        allowed_platforms: [Platform.YOUTUBE, Platform.TIKTOK, Platform.INSTAGRAM],
-        created_by: jazzAdmin.id,
-        requirements: [
-          "Include legal disclaimer: 'Not financial advice' in caption",
-          "Highlight security & non-custodial wallet features",
-          "Tag #CryptoPulse and link in bio",
-        ],
-        prohibited_content: ["No price pump guarantees", "No financial promises"],
-      },
-    });
-    console.log("Created CryptoPulse App Tour campaign");
-  }
-
-  console.log("Database initialized safely with authorized admins and active campaigns!");
+  console.log("\nSeeded development data (isDevData = true).");
+  console.log("Staff logins: demo-admin@clipearn.test, demo-manager@clipearn.test");
+  if (!process.env.SEED_STAFF_PASSWORD) console.log(`Generated staff password (shown once): ${password}`);
+  console.log("Demo clipper: use the dev login button on /login (DEV_LOGIN_ENABLED=true).\n");
 }
 
 main()
   .catch((e) => {
     console.error(e);
-    process.exit(1);
+    process.exitCode = 1;
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => db.$disconnect());

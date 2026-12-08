@@ -1,43 +1,45 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: ["class"],
-  content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  darkMode: "class",
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        background: "#070A0F",
-        card: {
-          DEFAULT: "#0F141F",
-          foreground: "#F8FAFC",
-          hover: "#141C2B",
-          border: "#1E293B",
-        },
+        // All values come from the CSS variables in src/app/globals.css — never hard-code colors.
+        bg: "rgb(var(--bg) / <alpha-value>)",
+        "bg-2": "rgb(var(--bg-2) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        "surface-2": "rgb(var(--surface-2) / <alpha-value>)",
+        border: "rgb(var(--border) / <alpha-value>)",
+        fg: "rgb(var(--fg) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
+        subtle: "rgb(var(--subtle) / <alpha-value>)",
         brand: {
-          cyan: "#1cf7fd",
-          teal: "#1cf7fd",
-          emerald: "#1cf7fd",
-          neon: "#1cf7fd",
-          dark: "#05080E",
-          surface: "#0A0F1D",
+          DEFAULT: "rgb(var(--brand) / <alpha-value>)",
+          hover: "rgb(var(--brand-hover) / <alpha-value>)",
+          fg: "rgb(var(--brand-fg) / <alpha-value>)",
+          ink: "rgb(var(--brand-ink) / <alpha-value>)",
+          soft: "rgb(var(--brand) / 0.10)",
         },
-        status: {
-          pending: "#EAB308",
-          approved: "#1cf7fd",
-          rejected: "#EF4444",
-          paused: "#64748B",
-        }
+        accent: "rgb(var(--accent) / <alpha-value>)",
+        ok: "rgb(var(--ok) / <alpha-value>)",
+        warn: "rgb(var(--warn) / <alpha-value>)",
+        bad: "rgb(var(--bad) / <alpha-value>)",
+        info: "rgb(var(--info) / <alpha-value>)",
       },
-      boxShadow: {
-        glow: "0 0 25px -5px rgba(28, 247, 253, 0.35)",
-        "glow-emerald": "0 0 25px -5px rgba(28, 247, 253, 0.35)",
+      fontFamily: {
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
+      borderRadius: { xl: "0.875rem", "2xl": "1.125rem" },
+      keyframes: {
+        shimmer: { "100%": { transform: "translateX(100%)" } },
+      },
+      animation: { shimmer: "shimmer 1.6s infinite" },
     },
   },
   plugins: [],
 };
+
 export default config;

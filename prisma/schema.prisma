@@ -1,14 +1,26 @@
+// ClipEarn data model.
+//
+// Money conventions (see src/server/domain/money.ts):
+//   * CPM rates            -> Decimal(12,4)  dollars per 1,000 eligible views
+//   * Accrued earnings     -> Decimal(18,6)  (sub-cent precision so rounding never drifts)
+//   * Budgets / payouts    -> Decimal(14,2)  whole cents
+// Floating point is never used for money.
+//
+// Constraints that Prisma cannot express (partial unique indexes, CHECK constraints,
+// append-only ledger trigger) live in prisma/migrations/*_constraints/migration.sql.
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
-enum UserRole {
+// ─── Enums ──────────────────────────────────────────────────────────────
+
+enum Role {
   CLIPPER
   MANAGER
   ADMIN
@@ -33,6 +45,11 @@ enum VerificationStatus {
   DISCONNECTED
 }
 
+enum VerificationMethod {
+  BIO_CODE
+  OAUTH
+}
+
 enum CampaignStatus {
   DRAFT
   ACTIVE
@@ -47,26 +64,82 @@ enum ViewEligibilityMode {
   LIFETIME
 }
 
+enum MembershipStatus {
+  ACTIVE
+  REMOVED
+}
+
 enum SubmissionStatus {
   PENDING
   APPROVED
   REJECTED
-  APPEALED
   PAUSED
   REMOVED
 }
 
-enum PayoutStatus {
-  PENDING
-  AVAILABLE
-  PROCESSING
-  PAID
+enum RejectionReason {
+  REQUIREMENT_NOT_FOLLOWED
+  WRONG_ACCOUNT
+  WRONG_CONTENT
+  DUPLICATE
+  LOW_QUALITY
+  PROHIBITED_CONTENT
+  COPYRIGHT_ISSUE
+  INCORRECT_PLATFORM
+  OTHER
+}
+
+enum SyncStatus {
+  NEVER
+  OK
   FAILED
 }
 
-enum ReferralStatus {
+enum VideoAvailability {
+  AVAILABLE
+  DELETED
+  PRIVATE
+  UNAVAILABLE
+  ACCOUNT_DISCONNECTED
+}
+
+enum SnapshotSource {
+  PLATFORM_API
+  MOCK_PROVIDER
+}
+
+enum LedgerEventType {
+  VIEW_EARNINGS
+  ADJUSTMENT
+}
+
+enum PayoutStatus {
   PENDING
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum ReferralStatus {
+  SIGNED_UP
   QUALIFIED
+}
+
+enum FraudFlagType {
+  DUPLICATE_VIDEO
+  CROSS_CAMPAIGN_VIDEO
+  SHARED_SOCIAL_ACCOUNT
+  VIEW_SPIKE
+  IMPOSSIBLE_VIEW_INCREASE
+  OWNERSHIP_MISMATCH
+  INVALID_URL
+  VIDEO_DELETED
+  VIDEO_PRIVATE
+  REPEATED_REJECTIONS
+  PAYOUT_ABUSE
+  SYNC_FAILURES
+  OTHER
 }
 
 enum FraudSeverity {
@@ -76,384 +149,420 @@ enum FraudSeverity {
   CRITICAL
 }
 
-enum FraudStatus {
+enum FraudFlagStatus {
   OPEN
-  INVESTIGATING
   RESOLVED
   DISMISSED
 }
 
+enum NotificationType {
+  CAMPAIGN_JOINED
+  SUBMISSION_RECEIVED
+  SUBMISSION_APPROVED
+  SUBMISSION_REJECTED
+  VIEWS_UPDATED
+  EARNINGS_UPDATED
+  PAYOUT_AVAILABLE
+  PAYOUT_PROCESSED
+  PAYOUT_FAILED
+  CAMPAIGN_ENDING
+  CAMPAIGN_BUDGET_LOW
+  CAMPAIGN_BUDGET_EXHAUSTED
+  SOCIAL_VERIFIED
+  SOCIAL_VERIFICATION_FAILED
+  SYSTEM
+}
+
+// ─── Identity ───────────────────────────────────────────────────────────
+
 model User {
-  id                    String                @id @default(uuid())
-  discord_id            String?               @unique
-  username              String
-  email                 String?               @unique
-  password_hash         String?
-  avatar_url            String?
-  role                  UserRole              @default(CLIPPER)
-  status                UserStatus            @default(ACTIVE)
-  suspension_reason     String?
-  suspended_at          DateTime?
-  referral_code         String                @unique
-  referred_by_id        String?
-  created_at            DateTime              @default(now())
-  updated_at            DateTime              @updatedAt
-  last_login_at         DateTime?
+  id          String     @id @default(cuid())
+  /// Discord snowflake — the authoritative identity for clippers (never the username).
+  discordId   String?    @unique @map("discord_id")
+  username    String
+  /// Email returned by Discord (when the `email` scope is granted). Not unique.
+  email       String?
+  /// Credential login for MANAGER / ADMIN accounts.
+  loginEmail  String?    @unique @map("login_email")
+  passwordHash String?   @map("password_hash")
+  avatarUrl   String?    @map("avatar_url")
+  role        Role       @default(CLIPPER)
+  status      UserStatus @default(ACTIVE)
+  statusReason String?   @map("status_reason")
 
-  // Relations
-  referred_by           User?                 @relation("UserReferrals", fields: [referred_by_id], references: [id])
-  referrals_made        User[]                @relation("UserReferrals")
-  referral_records_as_referrer Referral[]     @relation("ReferrerRel")
-  referral_record_as_referred  Referral?      @relation("ReferredRel")
-  
-  social_accounts       SocialAccount[]
-  campaign_memberships  CampaignMembership[]
-  submissions           Submission[]
-  earnings_ledger       EarningsLedger[]
-  payouts               Payout[]
-  notifications         Notification[]
-  audit_logs            AuditLog[]
-  fraud_flags           FraudFlag[]
-  campaigns_created     Campaign[]            @relation("CampaignsCreated")
-  submissions_reviewed  Submission[]          @relation("ReviewedBy")
-  created_access_codes        CampaignAccessCode[]  @relation("CreatedAccessCodes")
-  redeemed_access_codes       CampaignAccessCode[]  @relation("RedeemedAccessCodes")
-  created_manager_access_keys ManagerAccessKey[]    @relation("CreatedManagerAccessKeys")
-  used_manager_access_keys    ManagerAccessKey[]    @relation("UsedManagerAccessKeys")
-  payout_account              PayoutAccount?
-  payouts_processed           Payout[]              @relation("PayoutsProcessed")
+  referralCode   String  @unique @map("referral_code")
+  referralClicks Int     @default(0) @map("referral_clicks")
 
-  @@index([discord_id])
+  payoutMethod               String? @map("payout_method")
+  payoutDestinationEncrypted String? @map("payout_destination_encrypted")
+
+  /// Marks rows created by prisma/seed.ts so they can never be mistaken for real data.
+  isDevData   Boolean   @default(false) @map("is_dev_data")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  lastLoginAt DateTime? @map("last_login_at")
+
+  sessions         Session[]
+  socialAccounts   SocialAccount[]
+  memberships      CampaignMembership[]
+  submissions      Submission[]          @relation("SubmissionAuthor")
+  reviewed         Submission[]          @relation("SubmissionReviewer")
+  ledger           EarningsLedger[]
+  payouts          Payout[]              @relation("PayoutOwner")
+  processedPayouts Payout[]              @relation("PayoutProcessor")
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  fraudFlags       FraudFlag[]           @relation("FraudSubject")
+  resolvedFlags    FraudFlag[]           @relation("FraudResolver")
+  referralsMade    Referral[]            @relation("Referrer")
+  referredBy       Referral?             @relation("Referred")
+  campaignsCreated Campaign[]
+  rateVersions     CampaignRateVersion[]
+  chatMessages     ChatMessage[]
+
   @@index([role])
   @@index([status])
   @@map("users")
 }
 
+model Session {
+  id        String   @id @default(cuid())
+  /// SHA-256 of the opaque cookie token; the raw token is never stored.
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  ip        String?
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ─── Social accounts ────────────────────────────────────────────────────
+
 model SocialAccount {
-  id                      String              @id @default(uuid())
-  user_id                 String
-  platform                Platform
-  platform_user_id        String
-  username                String
-  profile_url             String?
-  verification_code       String?
-  verification_status     VerificationStatus  @default(PENDING)
-  verification_method     String              @default("BIO_CODE")
-  access_token_encrypted  String?
-  refresh_token_encrypted String?
-  token_expires_at        DateTime?
-  verified_at             DateTime?
-  created_at              DateTime            @default(now())
-  updated_at              DateTime            @updatedAt
+  id                    String              @id @default(cuid())
+  userId                String              @map("user_id")
+  platform              Platform
+  /// Platform-issued immutable account id. Authoritative — usernames can change.
+  platformUserId        String              @map("platform_user_id")
+  username              String
+  profileUrl            String?             @map("profile_url")
+  verificationCode      String?             @unique @map("verification_code")
+  verificationStatus    VerificationStatus  @default(PENDING) @map("verification_status")
+  verificationMethod    VerificationMethod  @default(BIO_CODE) @map("verification_method")
+  verificationAttempts  Int                 @default(0) @map("verification_attempts")
+  lastVerificationError String?             @map("last_verification_error")
+  accessTokenEncrypted  String?             @map("access_token_encrypted")
+  refreshTokenEncrypted String?             @map("refresh_token_encrypted")
+  tokenExpiresAt        DateTime?           @map("token_expires_at")
+  verifiedAt            DateTime?           @map("verified_at")
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
 
-  user                    User                @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  submissions             Submission[]
+  user        User         @relation(fields: [userId], references: [id])
+  submissions Submission[]
 
-  @@unique([platform, platform_user_id])
-  @@index([user_id])
-  @@index([platform])
-  @@index([verification_status])
+  // A user can only hold one row per platform identity.
+  // Cross-user exclusivity for VERIFIED accounts is a partial unique index (see constraints migration).
+  @@unique([userId, platform, platformUserId])
+  @@index([platform, platformUserId])
+  @@index([userId])
   @@map("social_accounts")
 }
 
-model Campaign {
-  id                        String              @id @default(uuid())
-  name                      String
-  brand_name                String
-  description               String              @db.Text
-  image_url                 String?
-  status                    CampaignStatus      @default(ACTIVE)
-  start_date                DateTime            @default(now())
-  end_date                  DateTime?
-  cpm                       Decimal             @default(1.00) @db.Decimal(10, 2)
-  total_budget              Decimal             @default(10000.00) @db.Decimal(12, 2)
-  used_budget               Decimal             @default(0.00) @db.Decimal(12, 2)
-  minimum_views_for_payout  Int                 @default(100000)
-  maximum_views_per_clip    Int?
-  allowed_platforms         Platform[]
-  requirements              Json?
-  prohibited_content        Json?
-  view_eligibility_mode     ViewEligibilityMode @default(FROM_SUBMISSION)
-  created_by                String
-  created_at                DateTime            @default(now())
-  updated_at                DateTime            @updatedAt
+// ─── Campaigns ──────────────────────────────────────────────────────────
 
-  creator                   User                @relation("CampaignsCreated", fields: [created_by], references: [id])
-  memberships               CampaignMembership[]
-  submissions               Submission[]
-  earnings_ledger           EarningsLedger[]
-  access_codes              CampaignAccessCode[]
-  payouts                   Payout[]
+model Campaign {
+  id                    String              @id @default(cuid())
+  name                  String
+  brandName             String              @map("brand_name")
+  description           String
+  imageUrl              String?             @map("image_url")
+  status                CampaignStatus      @default(DRAFT)
+  startDate             DateTime?           @map("start_date")
+  endDate               DateTime?           @map("end_date")
+  /// Current CPM. Historical rates live in CampaignRateVersion and on each ledger row.
+  cpm                   Decimal             @db.Decimal(12, 4)
+  totalBudget           Decimal             @map("total_budget") @db.Decimal(14, 2)
+  usedBudget            Decimal             @default(0) @map("used_budget") @db.Decimal(18, 6)
+  minimumViewsForPayout Int                 @default(0) @map("minimum_views_for_payout")
+  maximumViewsPerClip   Int?                @map("maximum_views_per_clip")
+  maxSubmissionsPerUser Int?                @map("max_submissions_per_user")
+  allowedPlatforms      Platform[]          @map("allowed_platforms")
+  /// Structured, data-driven requirements (see src/server/domain/requirements.ts).
+  requirements          Json                @default("{}")
+  prohibitedContent     String[]            @map("prohibited_content")
+  viewEligibilityMode   ViewEligibilityMode @default(FROM_SUBMISSION) @map("view_eligibility_mode")
+  allowCrossCampaign    Boolean             @default(true) @map("allow_cross_campaign")
+  /// Optional override for the payout-progress copy, e.g. "{remaining} more approved views to start earning".
+  payoutProgressCopy    String?             @map("payout_progress_copy")
+  budgetExhaustedAt     DateTime?           @map("budget_exhausted_at")
+  budgetWarningSentAt   DateTime?           @map("budget_warning_sent_at")
+  endingNoticeSentAt    DateTime?           @map("ending_notice_sent_at")
+  isDevData             Boolean             @default(false) @map("is_dev_data")
+  createdById           String              @map("created_by")
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+
+  createdBy    User                  @relation(fields: [createdById], references: [id])
+  memberships  CampaignMembership[]
+  submissions  Submission[]
+  ledger       EarningsLedger[]
+  rateVersions CampaignRateVersion[]
 
   @@index([status])
-  @@index([created_by])
   @@map("campaigns")
 }
 
+model CampaignRateVersion {
+  id            String   @id @default(cuid())
+  campaignId    String   @map("campaign_id")
+  cpm           Decimal  @db.Decimal(12, 4)
+  effectiveFrom DateTime @default(now()) @map("effective_from")
+  createdById   String   @map("created_by")
+  campaign      Campaign @relation(fields: [campaignId], references: [id])
+  createdBy     User     @relation(fields: [createdById], references: [id])
+
+  @@index([campaignId, effectiveFrom])
+  @@map("campaign_rate_versions")
+}
+
 model CampaignMembership {
-  id            String    @id @default(uuid())
-  campaign_id   String
-  user_id       String
-  status        String    @default("ACTIVE")
-  joined_at     DateTime  @default(now())
+  id             String           @id @default(cuid())
+  campaignId     String           @map("campaign_id")
+  userId         String           @map("user_id")
+  status         MembershipStatus @default(ACTIVE)
+  joinedAt       DateTime         @default(now()) @map("joined_at")
+  // Denormalised aggregates maintained transactionally by the earnings engine;
+  // reconciled from source rows by the update-leaderboards job.
+  eligibleViews  Int              @default(0) @map("eligible_views")
+  grossEarnings  Decimal          @default(0) @map("gross_earnings") @db.Decimal(18, 6)
+  submittedClips Int              @default(0) @map("submitted_clips")
+  approvedClips  Int              @default(0) @map("approved_clips")
 
-  campaign      Campaign  @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
-  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
 
-  @@unique([campaign_id, user_id])
-  @@index([user_id])
-  @@index([campaign_id])
+  @@unique([campaignId, userId])
+  @@index([userId])
+  @@index([campaignId, eligibleViews(sort: Desc)])
   @@map("campaign_memberships")
 }
 
+// ─── Submissions & views ────────────────────────────────────────────────
+
 model Submission {
-  id                    String            @id @default(uuid())
-  campaign_id           String
-  user_id               String
-  social_account_id     String?
-  platform              Platform
-  post_url              String            @db.Text
-  platform_post_id      String
-  status                SubmissionStatus  @default(PENDING)
-  submitted_at          DateTime          @default(now())
-  reviewed_at           DateTime?
-  reviewed_by           String?
-  rejection_reason      String?           @db.Text
-  appeal_reason         String?           @db.Text
-  appealed_at           DateTime?
-  current_views         Int               @default(0)
-  current_likes         Int?              @default(0)
-  current_comments      Int?              @default(0)
-  current_shares        Int?
-  current_saves         Int?
-  eligible_views        Int               @default(0)
-  paid_views            Int               @default(0)
-  current_earnings      Decimal           @default(0.00) @db.Decimal(12, 2)
-  last_view_update      DateTime?
-  last_sync_status      String?
-  last_sync_error       String?           @db.Text
-  last_successful_sync  DateTime?
-  created_at            DateTime          @default(now())
-  updated_at            DateTime          @updatedAt
+  id                 String            @id @default(cuid())
+  campaignId         String            @map("campaign_id")
+  userId             String            @map("user_id")
+  socialAccountId    String            @map("social_account_id")
+  platform           Platform
+  postUrl            String            @map("post_url")
+  platformPostId     String            @map("platform_post_id")
+  status             SubmissionStatus  @default(PENDING)
+  submittedAt        DateTime          @default(now()) @map("submitted_at")
+  reviewedAt         DateTime?         @map("reviewed_at")
+  reviewedById       String?           @map("reviewed_by")
+  rejectionReason    RejectionReason?  @map("rejection_reason")
+  rejectionNote      String?           @map("rejection_note")
+  viewsAtSubmission  Int?              @map("views_at_submission")
+  viewsAtApproval    Int?              @map("views_at_approval")
+  /// Views subtracted before counting eligibility (depends on campaign.viewEligibilityMode at approval time).
+  baselineViews      Int               @default(0) @map("baseline_views")
+  currentViews       Int               @default(0) @map("current_views")
+  eligibleViews      Int               @default(0) @map("eligible_views")
+  paidViews          Int               @default(0) @map("paid_views")
+  currentEarnings    Decimal           @default(0) @map("current_earnings") @db.Decimal(18, 6)
+  availability       VideoAvailability @default(AVAILABLE)
+  lastViewUpdate     DateTime?         @map("last_view_update")
+  lastSyncStatus     SyncStatus        @default(NEVER) @map("last_sync_status")
+  lastSyncError      String?           @map("last_sync_error")
+  lastSuccessfulSync DateTime?         @map("last_successful_sync")
+  syncFailureCount   Int               @default(0) @map("sync_failure_count")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
 
-  campaign              Campaign          @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
-  user                  User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  social_account        SocialAccount?    @relation(fields: [social_account_id], references: [id], onDelete: SetNull)
-  reviewer              User?             @relation("ReviewedBy", fields: [reviewed_by], references: [id])
-  
-  view_snapshots        ViewSnapshot[]
-  earnings_ledger       EarningsLedger[]
-  fraud_flags           FraudFlag[]
+  campaign      Campaign         @relation(fields: [campaignId], references: [id])
+  user          User             @relation("SubmissionAuthor", fields: [userId], references: [id])
+  socialAccount SocialAccount    @relation(fields: [socialAccountId], references: [id])
+  reviewedBy    User?            @relation("SubmissionReviewer", fields: [reviewedById], references: [id])
+  snapshots     ViewSnapshot[]
+  ledger        EarningsLedger[]
+  fraudFlags    FraudFlag[]
 
-  @@unique([campaign_id, platform, platform_post_id])
-  @@index([campaign_id])
-  @@index([user_id])
-  @@index([social_account_id])
-  @@index([status])
-  @@index([platform_post_id])
+  @@unique([campaignId, platform, platformPostId])
+  @@index([campaignId, status])
+  @@index([userId])
+  @@index([platformPostId])
+  @@index([status, lastViewUpdate])
+  @@index([status, reviewedAt])
   @@map("submissions")
 }
 
 model ViewSnapshot {
-  id            String      @id @default(uuid())
-  submission_id String
-  views         Int
-  likes         Int?        @default(0)
-  comments      Int?        @default(0)
-  shares        Int?
-  saves         Int?
-  captured_at   DateTime    @default(now())
-  source        String      @default("PLATFORM_API")
+  id           String         @id @default(cuid())
+  submissionId String         @map("submission_id")
+  views        Int
+  capturedAt   DateTime       @default(now()) @map("captured_at")
+  source       SnapshotSource
+  submission   Submission     @relation(fields: [submissionId], references: [id])
 
-  submission    Submission  @relation(fields: [submission_id], references: [id], onDelete: Cascade)
-
-  @@index([submission_id])
-  @@index([captured_at])
+  @@index([submissionId, capturedAt])
   @@map("view_snapshots")
 }
 
+// ─── Money ──────────────────────────────────────────────────────────────
+
+/// Append-only. UPDATE/DELETE are blocked by a database trigger.
 model EarningsLedger {
-  id              String      @id @default(uuid())
-  user_id         String
-  campaign_id     String
-  submission_id   String
-  event_type      String      @default("VIEW_SYNC")
-  views           Int
-  rate_per_1000   Decimal     @db.Decimal(10, 2)
-  amount          Decimal     @db.Decimal(12, 4)
-  created_at      DateTime    @default(now())
+  id           String          @id @default(cuid())
+  userId       String          @map("user_id")
+  campaignId   String          @map("campaign_id")
+  submissionId String?         @map("submission_id")
+  eventType    LedgerEventType @map("event_type")
+  /// Newly eligible views credited by this entry.
+  views        Int
+  /// CPM in effect when these views became eligible — never recomputed.
+  ratePer1000  Decimal         @map("rate_per_1000") @db.Decimal(12, 4)
+  amount       Decimal         @db.Decimal(18, 6)
+  note         String?
+  createdById  String?         @map("created_by")
+  createdAt    DateTime        @default(now()) @map("created_at")
 
-  user            User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  campaign        Campaign    @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
-  submission      Submission  @relation(fields: [submission_id], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id])
+  campaign   Campaign    @relation(fields: [campaignId], references: [id])
+  submission Submission? @relation(fields: [submissionId], references: [id])
 
-  @@index([user_id])
-  @@index([campaign_id])
-  @@index([submission_id])
-  @@index([created_at])
+  @@index([userId, createdAt])
+  @@index([campaignId])
+  @@index([submissionId])
+  @@index([createdAt])
   @@map("earnings_ledger")
 }
 
 model Payout {
-  id                  String        @id @default(uuid())
-  user_id             String
-  campaign_id         String?
-  payment_account_id  String?
-  processed_by        String?
-  amount              Decimal       @db.Decimal(12, 2)
-  currency            String        @default("USD")
-  method              String        @default("PAYPAL")
-  account_details     Json?
-  status              PayoutStatus  @default(PENDING)
-  transaction_id      String?
-  requested_at        DateTime      @default(now())
-  processed_at        DateTime?
-  paid_at             DateTime?
-  failure_reason      String?       @db.Text
-  created_at          DateTime      @default(now())
-  updated_at          DateTime      @updatedAt
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  /// Net amount owed to the clipper (after platform fee).
+  amount         Decimal      @db.Decimal(14, 2)
+  grossAmount    Decimal      @map("gross_amount") @db.Decimal(14, 2)
+  feeAmount      Decimal      @map("fee_amount") @db.Decimal(14, 2)
+  feePercent     Decimal      @map("fee_percent") @db.Decimal(5, 2)
+  currency       String       @default("USD")
+  method         String
+  status         PayoutStatus @default(PENDING)
+  transactionId  String?      @unique @map("transaction_id")
+  requestedAt    DateTime     @default(now()) @map("requested_at")
+  processedAt    DateTime?    @map("processed_at")
+  processedById  String?      @map("processed_by")
+  failureReason  String?      @map("failure_reason")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
 
-  user                User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  campaign            Campaign?     @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
-  payment_account     PayoutAccount? @relation(fields: [payment_account_id], references: [id], onDelete: SetNull)
-  processor           User?         @relation("PayoutsProcessed", fields: [processed_by], references: [id], onDelete: SetNull)
+  user        User  @relation("PayoutOwner", fields: [userId], references: [id])
+  processedBy User? @relation("PayoutProcessor", fields: [processedById], references: [id])
 
-  @@index([user_id])
-  @@index([campaign_id])
+  @@index([userId, requestedAt])
   @@index([status])
   @@map("payouts")
 }
 
-model PayoutAccount {
-  id                String    @id @default(uuid())
-  user_id           String    @unique
-  provider          String    @default("PAYPAL")
-  account_reference String
-  details_encrypted String?   @db.Text
-  status            String    @default("ACTIVE")
-  created_at        DateTime  @default(now())
-  updated_at        DateTime  @updatedAt
-
-  user              User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  payouts           Payout[]
-
-  @@index([user_id])
-  @@map("payout_accounts")
-}
-
-model Notification {
-  id          String    @id @default(uuid())
-  user_id     String
-  type        String
-  title       String
-  message     String    @db.Text
-  read_at     DateTime?
-  created_at  DateTime  @default(now())
-
-  user        User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
-
-  @@index([user_id])
-  @@index([read_at])
-  @@map("notifications")
-}
-
-model AuditLog {
-  id          String    @id @default(uuid())
-  actor_id    String?
-  action      String
-  target_type String
-  target_id   String?
-  old_value   Json?
-  new_value   Json?
-  ip_address  String?
-  created_at  DateTime  @default(now())
-
-  actor       User?     @relation(fields: [actor_id], references: [id], onDelete: SetNull)
-
-  @@index([actor_id])
-  @@index([action])
-  @@index([created_at])
-  @@map("audit_logs")
-}
+// ─── Engagement ─────────────────────────────────────────────────────────
 
 model Referral {
-  id                String          @id @default(uuid())
-  referrer_id       String
-  referred_user_id  String          @unique
-  referral_code     String
-  status            ReferralStatus  @default(PENDING)
-  created_at        DateTime        @default(now())
-  qualified_at      DateTime?
+  id             String         @id @default(cuid())
+  referrerId     String         @map("referrer_id")
+  referredUserId String         @unique @map("referred_user_id")
+  referralCode   String         @map("referral_code")
+  status         ReferralStatus @default(SIGNED_UP)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  qualifiedAt    DateTime?      @map("qualified_at")
 
-  referrer          User            @relation("ReferrerRel", fields: [referrer_id], references: [id], onDelete: Cascade)
-  referred_user     User            @relation("ReferredRel", fields: [referred_user_id], references: [id], onDelete: Cascade)
+  referrer     User @relation("Referrer", fields: [referrerId], references: [id])
+  referredUser User @relation("Referred", fields: [referredUserId], references: [id])
 
-  @@index([referrer_id])
-  @@index([referral_code])
+  @@index([referrerId])
   @@map("referrals")
 }
 
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  channel   String   @default("general")
+  userId    String   @map("user_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([channel, createdAt])
+  @@map("chat_messages")
+}
+
+// ─── Governance ─────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@index([actorId])
+  @@map("audit_logs")
+}
+
 model FraudFlag {
-  id            String        @id @default(uuid())
-  user_id       String?
-  submission_id String?
-  type          String
-  severity      FraudSeverity @default(MEDIUM)
-  description   String        @db.Text
-  status        FraudStatus   @default(OPEN)
-  created_at    DateTime      @default(now())
-  resolved_at   DateTime?
-  resolved_by   String?
+  id           String          @id @default(cuid())
+  userId       String?         @map("user_id")
+  submissionId String?         @map("submission_id")
+  type         FraudFlagType
+  severity     FraudSeverity
+  description  String
+  status       FraudFlagStatus @default(OPEN)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  resolvedAt   DateTime?       @map("resolved_at")
+  resolvedById String?         @map("resolved_by")
+  resolution   String?
 
-  user          User?         @relation(fields: [user_id], references: [id], onDelete: SetNull)
-  submission    Submission?   @relation(fields: [submission_id], references: [id], onDelete: SetNull)
+  user       User?       @relation("FraudSubject", fields: [userId], references: [id])
+  submission Submission? @relation(fields: [submissionId], references: [id])
+  resolvedBy User?       @relation("FraudResolver", fields: [resolvedById], references: [id])
 
-  @@index([user_id])
-  @@index([submission_id])
-  @@index([status])
+  @@index([status, createdAt])
+  @@index([userId])
   @@map("fraud_flags")
 }
 
-model CampaignAccessCode {
-  id            String    @id @default(uuid())
-  campaign_id   String
-  code          String    @unique
-  code_preview  String?
-  status        String    @default("ACTIVE")
-  expires_at    DateTime?
-  created_by    String
-  redeemed_by   String?
-  redeemed_at   DateTime?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
 
-  campaign      Campaign  @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
-  creator       User      @relation("CreatedAccessCodes", fields: [created_by], references: [id], onDelete: Cascade)
-  manager       User?     @relation("RedeemedAccessCodes", fields: [redeemed_by], references: [id], onDelete: SetNull)
-
-  @@index([campaign_id])
-  @@index([code])
-  @@index([redeemed_by])
-  @@map("campaign_access_codes")
-}
-
-model ManagerAccessKey {
-  id            String    @id @default(uuid())
-  key_hash      String    @unique
-  key_preview   String
-  status        String    @default("ACTIVE")
-  created_by    String
-  used_by       String?
-  used_at       DateTime?
-  expires_at    DateTime?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
-
-  creator       User      @relation("CreatedManagerAccessKeys", fields: [created_by], references: [id], onDelete: Cascade)
-  used_by_user  User?     @relation("UsedManagerAccessKeys", fields: [used_by], references: [id], onDelete: SetNull)
-
-  @@index([key_hash])
-  @@index([status])
-  @@index([created_by])
-  @@map("manager_access_keys")
+  @@map("platform_settings")
 }

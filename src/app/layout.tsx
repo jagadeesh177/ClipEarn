@@ -1,48 +1,24 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ClipEarn — Get Paid to Post Short-Form Clips",
-  description: "The premier payout and campaign platform for short-form video clippers and clip channels.",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.png", type: "image/png", sizes: "32x32" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
-    ],
-    apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
-      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
-    ],
-    shortcut: "/favicon.ico",
-  },
-  manifest: "/manifest.json",
+  title: { default: "ClipEarn — Get Paid to Post Short-Form Clips", template: "%s · ClipEarn" },
+  description:
+    "ClipEarn connects brands with clippers. Join campaigns, post short-form clips on TikTok, Instagram and YouTube, and get paid per 1,000 verified views.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: "#05080C", width: "device-width", initialScale: 1 };
+
+// Applies the saved theme before paint to avoid a flash. Dark is the default.
+const themeScript = `try{if(localStorage.getItem('ce-theme')==='light')document.documentElement.classList.add('light')}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                localStorage.removeItem('clipearn_theme');
-                document.documentElement.classList.add('dark');
-                document.documentElement.classList.remove('light');
-              } catch (e) {}
-            `,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="bg-[#070A0F] text-slate-100 min-h-screen antialiased selection:bg-brand-cyan/20 selection:text-brand-cyan">
-        {children}
-      </body>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }

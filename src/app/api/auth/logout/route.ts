@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
-import { COOKIE_NAME } from "@/lib/auth";
+import { destroySession } from "@/server/auth/session";
+import { handler } from "@/server/http";
 
-export async function POST() {
-  const response = NextResponse.json({ success: true, redirectTo: "/login" });
-  response.cookies.delete(COOKIE_NAME);
-  return response;
-}
+export const POST = handler(async () => {
+  await destroySession();
+  return { ok: true };
+});

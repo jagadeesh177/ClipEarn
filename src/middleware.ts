@@ -1,44 +1,30 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const sessionToken = request.cookies.get("clipearn_session")?.value;
+/**
+ * Edge gate: unauthenticated visitors to app areas are redirected to the right login.
+ * Role checks (CLIPPER vs MANAGER/ADMIN) happen server-side in each area's layout and in
+ * every API handler — this middleware is a convenience, not the security boundary.
+ */
+export function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const hasSession = !!req.cookies.get("ce_session")?.value;
 
-  // Handle root /admin
-  if (pathname === "/admin") {
-    if (!sessionToken) {
-      return NextResponse.redirect(new URL("/admin/login", request.url));
+  if (pathname.startsWith("/login") && req.nextUrl.searchParams.get("ref")) {
+    // Remember the referral code across the OAuth round-trip.
+    const res = NextResponse.next();
+    const ref = req.nextUrl.searchParams.get("ref")!;
+    if (/^[A-Z0-9]{4,16}$/i.test(ref)) {
+      res.cookies.set("ce_ref", ref.toUpperCase(), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 7 * 86_400, secure: process.env.NODE_ENV === "production" });
     }
-    return NextResponse.redirect(new URL("/admin/dashboard", request.url));
+    return res;
   }
 
-  // 1. Admin Routes (/admin/*)
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
-    if (!sessionToken) {
-      return NextResponse.redirect(new URL("/admin/login", request.url));
-    }
+  if (hasSession) return NextResponse.next();
+  if (pathname.startsWith("/clipper")) return NextResponse.redirect(new URL("/login", req.url));
+  if ((pathname.startsWith("/manager") && pathname !== "/manager/login") || pathname.startsWith("/admin")) {
+    return NextResponse.redirect(new URL("/manager/login", req.url));
   }
-
-  // 2. Manager Routes (/manager/*)
-  if (pathname.startsWith("/manager") && pathname !== "/manager/login") {
-    if (!sessionToken) {
-      return NextResponse.redirect(new URL("/manager/login", request.url));
-    }
-  }
-
-  // 3. Clipper Protected Routes (/clipper/*)
-  if (pathname.startsWith("/clipper")) {
-    if (!sessionToken) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-  }
-
   return NextResponse.next();
 }
 
-export const config = {
-  matcher: ["/clipper/:path*", "/manager/:path*", "/admin/:path*", "/admin"],
-};
+export const config = { matcher: ["/clipper/:path*", "/manager/:path*", "/admin/:path*", "/login"] };

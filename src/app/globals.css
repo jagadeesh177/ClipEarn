@@ -2,200 +2,120 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  :root {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 6.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 180 100% 50%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 180 100% 50%;
-  }
+/*
+ * ClipEarn design tokens — the single source of truth for color.
+ * Values are RGB triplets so Tailwind can apply alpha (see tailwind.config.ts).
+ * All portals (public, clipper, manager, admin) share these tokens.
+ *
+ * Official palette (dark is the default theme):
+ *   Primary Cyan #1CF7FD · Cyan Hover #0EDCE5 · Brand Dark #05080C
+ *   Background #05080C · Secondary #080D13 · Card #0C131B · Hover #111C26
+ *   Border #1B2A35 · Text #F8FAFC / #A7B4C2 / #64748B
+ *   Success #22C55E · Warning #F59E0B · Error #EF4444 · Info #3B82F6
+ *   Gradient: linear-gradient(110deg, #1CF7FD, #0EA5E9)
+ */
+:root {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  --bg: 5 8 12; /* #05080C main background */
+  --bg-2: 8 13 19; /* #080D13 alternate sections */
+  --surface: 12 19 27; /* #0C131B cards, panels, widgets */
+  --surface-2: 17 28 38; /* #111C26 hover background, inputs */
+  --border: 27 42 53; /* #1B2A35 */
+
+  --fg: 248 250 252; /* #F8FAFC headings / primary text */
+  --muted: 167 180 194; /* #A7B4C2 paragraphs / secondary text */
+  --subtle: 100 116 139; /* #64748B secondary labels */
+
+  --brand: 28 247 253; /* #1CF7FD Electric Cyan — never substitute */
+  --brand-hover: 14 220 229; /* #0EDCE5 */
+  --brand-fg: 5 8 12; /* #05080C text on cyan */
+  --brand-ink: 28 247 253; /* cyan used as text (same as brand in dark mode) */
+  --accent: 14 165 233; /* #0EA5E9 second stop of the brand gradient */
+
+  --ok: 34 197 94; /* #22C55E approved */
+  --warn: 245 158 11; /* #F59E0B pending */
+  --bad: 239 68 68; /* #EF4444 rejected / failed */
+  --info: 59 130 246; /* #3B82F6 information */
+
+  --gradient-brand: linear-gradient(110deg, #1cf7fd, #0ea5e9);
+  --gradient-surface: linear-gradient(110deg, #080d13, #10212c);
+  color-scheme: dark;
+}
+
+/* Optional light theme (sidebar toggle). Brand fills stay #1CF7FD; cyan *text* uses a
+   deeper ink only here, because #1CF7FD on white is unreadable (contrast ≈ 1.3:1). */
+:root.light {
+  --bg: 246 248 251;
+  --bg-2: 238 242 247;
+  --surface: 255 255 255;
+  --surface-2: 241 245 249;
+  --border: 222 228 238;
+  --fg: 15 23 42;
+  --muted: 71 85 105;
+  --subtle: 100 116 139;
+  --brand: 28 247 253;
+  --brand-hover: 14 220 229;
+  --brand-fg: 5 8 12;
+  --brand-ink: 14 116 144;
+  --accent: 14 165 233;
+  --ok: 22 163 74;
+  --warn: 217 119 6;
+  --bad: 220 38 38;
+  --info: 37 99 235;
+  color-scheme: light;
+}
+
+html,
+body {
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
 }
 
 body {
-  background-color: #070A0F;
-  color: #F8FAFC;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  overflow-x: hidden;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Custom modern scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #0A0E17;
-}
-::-webkit-scrollbar-thumb {
-  background: #1E293B;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #1cf7fd;
+/* Subtle brand wash behind hero/auth pages — kept low so it never reads as neon. */
+.bg-grid {
+  background-image:
+    radial-gradient(60rem 30rem at 15% -10%, rgb(var(--brand) / 0.07), transparent 60%),
+    radial-gradient(50rem 25rem at 90% 0%, rgb(var(--accent) / 0.06), transparent 60%);
 }
 
-.gradient-border {
-  position: relative;
-  background: #0F141F;
-  border-radius: 0.75rem;
+.bg-gradient-brand {
+  background-image: var(--gradient-brand);
 }
-.gradient-border::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: 0.8rem;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(28, 247, 253, 0.4), rgba(28, 247, 253, 0.15), transparent 60%);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+.bg-gradient-surface {
+  background-image: var(--gradient-surface);
+}
+.text-gradient-brand {
+  background-image: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-/* ========================================================
-   CLIPEARN WHITE (LIGHT) MODE STYLES
-   Toggled via 'light' class on <html> element
-   ======================================================== */
-html.light,
-html.light body {
-  background-color: #F8FAFC !important;
-  color: #0F172A !important;
+/* Light theme only: cyan used as text switches to the readable ink. */
+:root.light .text-brand {
+  color: rgb(var(--brand-ink));
 }
 
-html.light ::-webkit-scrollbar-track {
-  background: #F1F5F9;
-}
-html.light ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Background surfaces */
-html.light .bg-\[\#070A0F\],
-html.light .bg-\[\#05080E\],
-html.light .bg-\[\#080C14\],
-html.light .bg-\[\#090E17\] {
-  background-color: #F8FAFC !important;
+:focus-visible {
+  outline: 2px solid rgb(var(--brand));
+  outline-offset: 2px;
 }
 
-html.light aside,
-html.light .bg-\[\#0B0F17\],
-html.light .bg-\[\#0A0F1D\],
-html.light .bg-\[\#0F141F\],
-html.light .bg-\[\#0D131D\],
-html.light .bg-\[\#141C2B\],
-html.light .bg-\[\#131B2A\] {
-  background-color: #FFFFFF !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
-
-html.light .bg-slate-950,
-html.light .bg-slate-900,
-html.light .bg-slate-900\/90,
-html.light .bg-slate-900\/80,
-html.light .bg-slate-900\/70,
-html.light .bg-slate-900\/60,
-html.light .bg-slate-900\/50 {
-  background-color: #F1F5F9 !important;
-}
-
-html.light .bg-slate-800,
-html.light .bg-slate-800\/80,
-html.light .bg-slate-800\/60 {
-  background-color: #E2E8F0 !important;
-}
-
-/* Borders */
-html.light .border-slate-800,
-html.light .border-slate-800\/80,
-html.light .border-slate-800\/60,
-html.light .border-slate-700,
-html.light .border-slate-700\/80 {
-  border-color: #E2E8F0 !important;
-}
-
-/* Text colors */
-html.light .text-white,
-html.light .text-slate-100,
-html.light .text-slate-200 {
-  color: #0F172A !important;
-}
-
-html.light .text-slate-300 {
-  color: #334155 !important;
-}
-
-html.light .text-slate-400 {
-  color: #64748B !important;
-}
-
-html.light .text-slate-500 {
-  color: #94A3B8 !important;
-}
-
-/* Inputs and interactive elements */
-html.light input,
-html.light select,
-html.light textarea {
-  background-color: #FFFFFF !important;
-  color: #0F172A !important;
-  border-color: #CBD5E1 !important;
-}
-
-html.light input::placeholder,
-html.light textarea::placeholder {
-  color: #94A3B8 !important;
-}
-
-/* Retain brand cyan buttons & badges text readability */
-html.light .bg-brand-cyan,
-html.light .bg-brand-cyan * {
-  color: #0F172A !important;
-}
-
-html.light .text-brand-cyan {
-  color: #0891b2 !important;
-}
-
-html.light .border-brand-cyan\/30,
-html.light .border-brand-cyan\/40 {
-  border-color: rgba(8, 145, 178, 0.4) !important;
-}
-
-html.light .bg-brand-cyan\/10,
-html.light .bg-brand-cyan\/15,
-html.light .bg-brand-cyan\/20 {
-  background-color: rgba(6, 182, 212, 0.12) !important;
-}
-
-/* Light mode table & divider polish */
-html.light thead,
-html.light .bg-\[\#080C14\] {
-  background-color: #F8FAFC !important;
-}
-
-html.light table tbody tr:hover {
-  background-color: #F1F5F9 !important;
-}
-
-html.light .divide-slate-800,
-html.light .divide-slate-800\/80,
-html.light .divide-slate-800\/60 {
-  border-color: #E2E8F0 !important;
-}
-
-
