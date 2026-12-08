@@ -128,3 +128,16 @@ describe("manager-verified TikTok ownership", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("platform mode", () => {
+  it("defaults Instagram/TikTok to manager check and YouTube to automatic until an admin switches", async () => {
+    const { platformMode } = await import("@/server/integrations-config");
+    delete process.env.SOCIAL_MANUAL_PLATFORMS;
+    expect(platformMode("INSTAGRAM")).toBe("manual");
+    expect(platformMode("TIKTOK")).toBe("manual");
+    expect(platformMode("YOUTUBE")).toBe("auto");
+    process.env.SOCIAL_MANUAL_PLATFORMS = "TIKTOK";
+    expect(platformMode("INSTAGRAM")).toBe("auto");
+    delete process.env.SOCIAL_MANUAL_PLATFORMS;
+  });
+});

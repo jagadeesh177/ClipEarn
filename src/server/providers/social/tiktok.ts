@@ -1,4 +1,5 @@
 import type { ParsedVideoUrl } from "@/server/domain/video-url";
+import { tiktokApp } from "@/server/integrations-config";
 import { BaseProvider } from "./base";
 import { fetchJson, ProviderRequestError, type AccountRef, type SocialProfile, type TokenSet, type VideoInfo } from "./types";
 
@@ -31,16 +32,17 @@ export class TikTokProvider extends BaseProvider {
   readonly connectMode = "OAUTH" as const;
 
   isConfigured() {
-    return !!(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET && process.env.TIKTOK_REDIRECT_URI);
+    const a = tiktokApp();
+    return !!(a.clientKey && a.secret && a.redirectUri);
   }
 
   authorizeUrl(state: string) {
     this.ensureConfigured();
     const q = new URLSearchParams({
-      client_key: process.env.TIKTOK_CLIENT_KEY!,
+      client_key: tiktokApp().clientKey!,
       scope: "user.info.basic,user.info.profile,video.list",
       response_type: "code",
-      redirect_uri: process.env.TIKTOK_REDIRECT_URI!,
+      redirect_uri: tiktokApp().redirectUri,
       state,
     });
     return `${AUTH}?${q.toString()}`;
@@ -51,8 +53,8 @@ export class TikTokProvider extends BaseProvider {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
-        client_key: process.env.TIKTOK_CLIENT_KEY!,
-        client_secret: process.env.TIKTOK_CLIENT_SECRET!,
+        client_key: tiktokApp().clientKey!,
+        client_secret: tiktokApp().secret!,
         ...body,
       }).toString(),
     });
@@ -69,7 +71,7 @@ export class TikTokProvider extends BaseProvider {
     const tokens = await this.token({
       code,
       grant_type: "authorization_code",
-      redirect_uri: process.env.TIKTOK_REDIRECT_URI!,
+      redirect_uri: tiktokApp().redirectUri,
     });
     const profile = await this.getProfile({ platformUserId: tokens.openId, username: "", accessToken: tokens.accessToken });
     return { tokens, profile };

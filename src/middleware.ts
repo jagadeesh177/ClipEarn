@@ -9,6 +9,15 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const hasSession = !!req.cookies.get("ce_session")?.value;
 
+  // TikTok URL-ownership file at the site root (/tiktokXXXX.txt), configured by an admin.
+  const tiktokFile = pathname.match(/^\/(tiktok[A-Za-z0-9]+\.txt)$/);
+  if (tiktokFile) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/api/site-verification/tiktok";
+    url.searchParams.set("file", tiktokFile[1]!);
+    return NextResponse.rewrite(url);
+  }
+
   if (pathname.startsWith("/login") && req.nextUrl.searchParams.get("ref")) {
     // Remember the referral code across the OAuth round-trip.
     const res = NextResponse.next();
@@ -27,4 +36,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/clipper/:path*", "/manager/:path*", "/admin/:path*", "/login"] };
+export const config = { matcher: ["/clipper/:path*", "/manager/:path*", "/admin/:path*", "/login", "/:file(tiktok[A-Za-z0-9]+\\.txt)"] };

@@ -1,3 +1,4 @@
+import { loadIntegrationConfig } from "@/server/integrations-config";
 import { parseVideoUrl } from "@/server/domain/video-url";
 import { db, withTxRetry } from "@/server/db";
 import { Messages } from "@/server/errors";
@@ -15,6 +16,7 @@ const ALERT_AFTER_FAILURES = 3;
 
 /** Approved submissions whose views are due for a refresh. */
 export async function dueSubmissionIds(intervalHours: number, limit = 5_000): Promise<string[]> {
+  await loadIntegrationConfig();
   const cutoff = new Date(Date.now() - intervalHours * 3_600_000 + 5 * 60_000); // 5 min slack
   const rows = await db.submission.findMany({
     where: {
@@ -37,6 +39,7 @@ export async function dueSubmissionIds(intervalHours: number, limit = 5_000): Pr
  * so the queue retries with exponential backoff; the previous view count is kept.
  */
 export async function syncSubmission(submissionId: string): Promise<SyncOutcome> {
+  await loadIntegrationConfig();
   const sub = await db.submission.findUnique({
     where: { id: submissionId },
     include: { socialAccount: true, campaign: { select: { name: true } } },

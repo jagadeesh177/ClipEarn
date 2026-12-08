@@ -1,4 +1,5 @@
 import type { ParsedVideoUrl } from "@/server/domain/video-url";
+import { instagramApp } from "@/server/integrations-config";
 import { BaseProvider } from "./base";
 import { fetchJson, ProviderRequestError, type AccountRef, type SocialProfile, type TokenSet, type VideoInfo } from "./types";
 
@@ -38,14 +39,15 @@ export class InstagramProvider extends BaseProvider {
   readonly connectMode = "OAUTH" as const;
 
   isConfigured() {
-    return !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_REDIRECT_URI);
+    const a = instagramApp();
+    return !!(a.appId && a.secret && a.redirectUri);
   }
 
   authorizeUrl(state: string) {
     this.ensureConfigured();
     const q = new URLSearchParams({
-      client_id: process.env.META_APP_ID!,
-      redirect_uri: process.env.META_REDIRECT_URI!,
+      client_id: instagramApp().appId!,
+      redirect_uri: instagramApp().redirectUri,
       response_type: "code",
       scope: "instagram_business_basic,instagram_business_manage_insights",
       state,
@@ -59,17 +61,17 @@ export class InstagramProvider extends BaseProvider {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
-        client_id: process.env.META_APP_ID!,
-        client_secret: process.env.META_APP_SECRET!,
+        client_id: instagramApp().appId!,
+        client_secret: instagramApp().secret!,
         grant_type: "authorization_code",
-        redirect_uri: process.env.META_REDIRECT_URI!,
+        redirect_uri: instagramApp().redirectUri,
         code,
       }).toString(),
     });
     const long = await fetchJson<LongTokenResponse>(
       `https://graph.instagram.com/access_token?${new URLSearchParams({
         grant_type: "ig_exchange_token",
-        client_secret: process.env.META_APP_SECRET!,
+        client_secret: instagramApp().secret!,
         access_token: short.access_token,
       })}`,
     );

@@ -6,6 +6,8 @@ import { CopyButton } from "@/components/actions";
 import type { Tone } from "@/lib/labels";
 import { requirePageUser } from "@/server/auth/guards";
 import { checkIntegrations, type CheckStatus } from "@/server/services/integration-check";
+import { integrationSettingsView } from "@/server/integrations-config";
+import { PlatformAppsForm } from "@/components/manager/platform-apps-form";
 import { getSettings } from "@/server/services/settings";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -20,6 +22,7 @@ export default async function SettingsPage() {
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { loginEmail: true, passwordHash: true } }),
   ]);
   const integrations = await checkIntegrations();
+  const apps = user.role === "ADMIN" ? integrationSettingsView() : null;
   return (
     <>
       <PageHeader title="Settings" description="Platform configuration lives in the database — nothing here is hard-coded." />
@@ -34,6 +37,15 @@ export default async function SettingsPage() {
         <CardHeader title="Platform settings" />
         <div className="p-5"><SettingsForm initial={settings} editable={user.role === "ADMIN"} /></div>
       </Card>
+      {apps && (
+        <Card className="mt-6">
+          <CardHeader
+            title="Platform apps"
+            description="Your own Instagram and TikTok developer apps. Secrets are encrypted and never shown again. Switch a platform to Automatic once its app is approved for your testers."
+          />
+          <div className="p-5"><PlatformAppsForm initial={apps} /></div>
+        </Card>
+      )}
       <Card className="mt-6">
         <CardHeader
           title="Integrations"

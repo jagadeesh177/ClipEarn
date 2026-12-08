@@ -3,6 +3,7 @@ import { AccountRow, AddAccount } from "@/components/clipper/social-accounts";
 import { Card, CardHeader, EmptyState, Notice, PageHeader, StatCard, StatusBadge } from "@/components/ui/primitives";
 import { date, num, usd } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/guards";
+import { loadIntegrationConfig } from "@/server/integrations-config";
 import { providerStatus } from "@/server/providers/social";
 import { listAccounts } from "@/server/services/social-accounts";
 import { getProfile } from "@/server/services/users";
@@ -13,6 +14,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const user = await requirePageUser();
   const sp = await searchParams;
   const [profile, accounts] = await Promise.all([getProfile(user.id), listAccounts(user.id)]);
+  await loadIntegrationConfig();
   const providers = providerStatus();
 
   return (

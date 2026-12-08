@@ -1,4 +1,5 @@
 import type { Platform } from "@prisma/client";
+import { platformMode } from "@/server/integrations-config";
 import { InstagramProvider } from "./instagram";
 import { ManualProvider } from "./manual";
 import { MockProvider } from "./mock";
@@ -46,11 +47,7 @@ export function isMockMode(): boolean {
  * set it to "" to switch both to fully automatic OAuth.
  */
 export function manualPlatforms(): Platform[] {
-  const raw = process.env.SOCIAL_MANUAL_PLATFORMS ?? "INSTAGRAM,TIKTOK";
-  return raw
-    .split(",")
-    .map((s) => s.trim().toUpperCase())
-    .filter((s): s is Platform => s === "INSTAGRAM" || s === "TIKTOK" || s === "YOUTUBE");
+  return (["INSTAGRAM", "TIKTOK"] as Platform[]).filter((p) => platformMode(p) === "manual");
 }
 
 export function isManualPlatform(platform: Platform): boolean {

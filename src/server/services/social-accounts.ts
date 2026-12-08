@@ -1,3 +1,4 @@
+import { loadIntegrationConfig } from "@/server/integrations-config";
 import { Prisma, type Platform, type SocialAccount } from "@prisma/client";
 import { decrypt, encrypt, randomAlphanumeric } from "@/server/crypto";
 import { db } from "@/server/db";
@@ -46,6 +47,7 @@ export function publicAccount(a: SocialAccount) {
 export type PublicSocialAccount = ReturnType<typeof publicAccount>;
 
 export async function listAccounts(userId: string) {
+  await loadIntegrationConfig();
   const rows = await db.socialAccount.findMany({
     where: { userId, verificationStatus: { not: "DISCONNECTED" } },
     orderBy: [{ platform: "asc" }, { createdAt: "asc" }],
@@ -133,6 +135,7 @@ async function attachProfile(
 }
 
 export async function connectByHandle(userId: string, platform: Platform, handle: string, ip: string | null) {
+  await loadIntegrationConfig();
   const provider = getProvider(platform);
   if (provider.connectMode !== "HANDLE") {
     throw Errors.validation(`${platform} accounts are connected by signing in with ${platform}.`);
@@ -147,6 +150,7 @@ export async function connectByHandle(userId: string, platform: Platform, handle
 }
 
 export async function connectFromOAuth(userId: string, platform: Platform, code: string, ip: string | null) {
+  await loadIntegrationConfig();
   const provider = getProvider(platform);
   if (!provider.exchangeCode) throw Errors.validation("This platform does not support OAuth connection.");
   try {
@@ -160,6 +164,7 @@ export async function connectFromOAuth(userId: string, platform: Platform, code:
 
 /** Checks the bio for the verification code via the platform integration (spec §17). */
 export async function verifyAccount(userId: string, accountId: string, ip: string | null) {
+  await loadIntegrationConfig();
   const account = await db.socialAccount.findUnique({ where: { id: accountId } });
   if (!account || account.userId !== userId) throw Errors.notFound("Social account");
   if (account.verificationStatus === "VERIFIED") return publicAccount(account);
@@ -261,6 +266,7 @@ export async function staffReviewAccount(actorId: string, accountId: string, app
 
 /** Accounts waiting for a staff bio check (manager-verified platforms). */
 export async function listPendingVerifications() {
+  await loadIntegrationConfig();
   return db.socialAccount.findMany({
     where: { verificationStatus: "PENDING", platform: { in: manualPlatforms() } },
     orderBy: [{ verificationRequestedAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
@@ -294,6 +300,7 @@ export async function disconnectAccount(userId: string, accountId: string, ip: s
 
 /** Refreshes OAuth tokens that expire within `withinHours` (refresh-social-tokens job). */
 export async function refreshExpiringTokens(withinHours = 72) {
+  await loadIntegrationConfig();
   const soon = new Date(Date.now() + withinHours * 3_600_000);
   const accounts = await db.socialAccount.findMany({
     where: { verificationStatus: "VERIFIED", tokenExpiresAt: { lte: soon }, accessTokenEncrypted: { not: null } },

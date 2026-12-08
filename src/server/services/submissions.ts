@@ -1,3 +1,4 @@
+import { loadIntegrationConfig } from "@/server/integrations-config";
 import { Prisma, type Platform, type RejectionReason, type SubmissionStatus } from "@prisma/client";
 import { baselineFor } from "@/server/domain/earnings-engine";
 import { parseVideoUrl, PLATFORM_LABEL, VideoUrlError, type ParsedVideoUrl } from "@/server/domain/video-url";
@@ -34,6 +35,7 @@ export async function createSubmission(
   input: { campaignId: string; socialAccountId: string; url: string },
   ip: string | null,
 ) {
+  await loadIntegrationConfig();
   // 1. authenticated (caller) + not suspended/banned
   if (user.status !== "ACTIVE") throw Errors.accountRestricted();
 
@@ -208,6 +210,7 @@ export interface ReviewFilters {
 }
 
 export async function listForReview(f: ReviewFilters) {
+  await loadIntegrationConfig();
   const where: Prisma.SubmissionWhereInput = {
     ...(f.campaignId ? { campaignId: f.campaignId } : {}),
     ...(f.platform ? { platform: f.platform } : {}),
@@ -237,6 +240,7 @@ export async function listForReview(f: ReviewFilters) {
 }
 
 export async function approveSubmission(actorId: string, id: string, ip: string | null, opts: { views?: number | null } = {}) {
+  await loadIntegrationConfig();
   const pre = await db.submission.findUnique({ where: { id }, include: { socialAccount: true } });
   if (!pre) throw Errors.notFound("Submission");
   if (pre.status !== "PENDING") throw Errors.validation(`This submission is already ${pre.status.toLowerCase()}.`);

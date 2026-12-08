@@ -1,5 +1,6 @@
 import type { Platform } from "@prisma/client";
 import { discordConfigured } from "@/server/auth/discord";
+import { instagramApp, loadIntegrationConfig, tiktokApp } from "@/server/integrations-config";
 import { getProvider, isManualPlatform } from "@/server/providers/social";
 import { tiktokAuthor } from "@/server/providers/social/manual";
 
@@ -41,7 +42,7 @@ const errorMessage = (url: string) => {
 async function checkInstagram(): Promise<IntegrationResult> {
   const base: Omit<IntegrationResult, "status" | "detail"> = {
     name: "Instagram",
-    redirectUri: process.env.META_REDIRECT_URI,
+    redirectUri: instagramApp().redirectUri,
     portal: "https://developers.facebook.com/apps → your app → Instagram → API setup with Instagram login → Set up Instagram business login",
     steps: [
       "Under “Business login settings → OAuth redirect URIs”, add the redirect URI shown here exactly (https, no trailing slash) and save.",
@@ -50,10 +51,10 @@ async function checkInstagram(): Promise<IntegrationResult> {
     ],
   };
   if (isManualPlatform("INSTAGRAM")) {
-    return { ...base, status: "ok", detail: "Manager-verified mode: creators connect by handle, staff verify the bio code (Manager → Verifications) and record views when approving. To switch to automatic OAuth later, register the redirect URI below and set SOCIAL_MANUAL_PLATFORMS without INSTAGRAM." };
+    return { ...base, status: "ok", detail: "Manager-verified mode: creators connect by handle, staff verify the bio code (Manager → Verifications) and record views when approving. To switch to automatic OAuth later, register the redirect URI below and switch Instagram to Automatic in Settings → Platform apps." };
   }
-  if (!process.env.META_APP_ID || !process.env.META_APP_SECRET || !process.env.META_REDIRECT_URI) {
-    return { ...base, status: "not_configured", detail: "META_APP_ID / META_APP_SECRET / META_REDIRECT_URI are not all set." };
+  if (!instagramApp().appId || !instagramApp().secret) {
+    return { ...base, status: "not_configured", detail: "Add the Instagram app ID and secret in Manager → Settings → Platform apps." };
   }
   const url = getProvider("INSTAGRAM").authorizeUrl?.("integration-check");
   if (!url) return { ...base, status: "unknown", detail: "Provider did not produce an authorize URL." };
@@ -83,7 +84,7 @@ async function checkInstagram(): Promise<IntegrationResult> {
 async function checkTikTok(): Promise<IntegrationResult> {
   const base: Omit<IntegrationResult, "status" | "detail"> = {
     name: "TikTok",
-    redirectUri: process.env.TIKTOK_REDIRECT_URI,
+    redirectUri: tiktokApp().redirectUri,
     portal: "https://developers.tiktok.com/apps → your app → Login Kit",
     steps: [
       "In Login Kit → Redirect URI, add the redirect URI shown here exactly.",
@@ -107,10 +108,10 @@ async function checkTikTok(): Promise<IntegrationResult> {
     } catch (e) {
       return { ...base, status: "action_needed", detail: `TikTok oEmbed unreachable from this server: ${(e as Error).message}` };
     }
-    return { ...base, status: "ok", detail: "Manager-verified mode: creators connect by handle, staff verify the bio code (Manager → Verifications) and record views when approving. Video ownership is checked automatically with TikTok's official oEmbed. To switch to automatic OAuth later, register the redirect URI below and set SOCIAL_MANUAL_PLATFORMS without TIKTOK." };
+    return { ...base, status: "ok", detail: "Manager-verified mode: creators connect by handle, staff verify the bio code (Manager → Verifications) and record views when approving. Video ownership is checked automatically with TikTok's official oEmbed. To switch to automatic OAuth later, register the redirect URI below and switch TikTok to Automatic in Settings → Platform apps." };
   }
-  if (!process.env.TIKTOK_CLIENT_KEY || !process.env.TIKTOK_CLIENT_SECRET || !process.env.TIKTOK_REDIRECT_URI) {
-    return { ...base, status: "not_configured", detail: "TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET / TIKTOK_REDIRECT_URI are not all set." };
+  if (!tiktokApp().clientKey || !tiktokApp().secret) {
+    return { ...base, status: "not_configured", detail: "Add the TikTok client key and secret in Manager → Settings → Platform apps." };
   }
   const url = getProvider("TIKTOK").authorizeUrl?.("integration-check");
   if (!url) return { ...base, status: "unknown", detail: "Provider did not produce an authorize URL." };
@@ -160,6 +161,7 @@ function checkDiscord(): IntegrationResult {
 }
 
 export async function checkIntegrations(): Promise<IntegrationResult[]> {
+  await loadIntegrationConfig();
   const [ig, tt, yt] = await Promise.all([checkInstagram(), checkTikTok(), checkYouTube()]);
   return [ig, tt, yt, checkDiscord()];
 }
