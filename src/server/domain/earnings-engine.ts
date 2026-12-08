@@ -52,7 +52,9 @@ export function baselineFor(
       return viewsAtApproval ?? viewsAtSubmission ?? 0;
     case "FROM_SUBMISSION":
     default:
-      return viewsAtSubmission ?? 0;
+      // If the count at submission is unknown (e.g. staff-recorded platforms), fall back to the
+      // count at approval so views from before the clip was submitted are never paid.
+      return viewsAtSubmission ?? viewsAtApproval ?? 0;
   }
 }
 

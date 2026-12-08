@@ -25,6 +25,8 @@ export interface ReviewItem {
   openFlags: number;
   rejectionReason: string | null;
   rejectionNote: string | null;
+  /** Manager-verified platform: staff enter the view count (no API access). */
+  manualViews: boolean;
 }
 
 export function ReviewDialog({ item }: { item: ReviewItem }) {
@@ -33,6 +35,7 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
   const [confirmed, setConfirmed] = useState(false);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  const [views, setViews] = useState("");
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -40,7 +43,7 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
     setBusy(kind);
     setErr(null);
     try {
-      if (kind === "approve") await api(`/api/manager/submissions/${item.id}/approve`, { body: { confirmed } });
+      if (kind === "approve") await api(`/api/manager/submissions/${item.id}/approve`, { body: { confirmed, views: item.manualViews && views !== "" ? Number(views) : null } });
       else await api(`/api/manager/submissions/${item.id}/reject`, { body: { reason, note: note || null } });
       setOpen(false);
       router.refresh();
@@ -106,7 +109,12 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
                       <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
                       I watched this clip and confirm it meets every campaign requirement and belongs to the verified account.
                     </label>
-                    <Button variant="success" className="mt-3 w-full" disabled={!confirmed || !!busy} onClick={() => act("approve")}>
+                    {item.manualViews && (
+                      <Field label="Current views (from the creator's insights)" hint="This platform isn't connected to an API — staff record views. Earnings use this number.">
+                        <input className={inputClass + " mt-1"} inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value.replace(/[^0-9]/g, ""))} placeholder="e.g. 12500" />
+                      </Field>
+                    )}
+                    <Button variant="success" className="mt-3 w-full" disabled={!confirmed || !!busy || (item.manualViews && views === "")} onClick={() => act("approve")}>
                       {busy === "approve" ? "Approving…" : "APPROVE"}
                     </Button>
                   </div>

@@ -1,6 +1,7 @@
 import type { Platform } from "@prisma/client";
 import { discordConfigured } from "@/server/auth/discord";
-import { getProvider } from "@/server/providers/social";
+import { getProvider, isManualPlatform } from "@/server/providers/social";
+import { tiktokAuthor } from "@/server/providers/social/manual";
 
 /**
  * Live, server-side check of every social integration. Runs from the deployment's own
@@ -48,6 +49,9 @@ async function checkInstagram(): Promise<IntegrationResult> {
       "Request Advanced Access / App Review for instagram_business_basic and instagram_business_manage_insights before opening to the public.",
     ],
   };
+  if (isManualPlatform("INSTAGRAM")) {
+    return { ...base, status: "ok", detail: "Manager-verified mode: creators connect by handle, staff verify the bio code (Manager → Verifications) and record views when approving. To switch to automatic OAuth later, register the redirect URI below and set SOCIAL_MANUAL_PLATFORMS without INSTAGRAM." };
+  }
   if (!process.env.META_APP_ID || !process.env.META_APP_SECRET || !process.env.META_REDIRECT_URI) {
     return { ...base, status: "not_configured", detail: "META_APP_ID / META_APP_SECRET / META_REDIRECT_URI are not all set." };
   }
@@ -87,6 +91,24 @@ async function checkTikTok(): Promise<IntegrationResult> {
       "While in Sandbox, add creators under Sandbox → Target users. Submit for review to go public.",
     ],
   };
+  if (isManualPlatform("TIKTOK")) {
+    // Ownership checks rely on TikTok's official oEmbed endpoint — confirm it answers from this server.
+    try {
+      const r = await fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent("https://www.tiktok.com/@scout2015/video/6718335390845095173"), { signal: AbortSignal.timeout(12_000), cache: "no-store" });
+      const text = await r.text();
+      let j: Record<string, unknown> = {};
+      try { j = JSON.parse(text); } catch {}
+      if (!tiktokAuthor(j as { author_unique_id?: string; author_url?: string })) {
+        if (!r.ok || !("html" in j)) {
+          return { ...base, status: "action_needed", detail: `TikTok oEmbed did not answer from this server (HTTP ${r.status}). Submissions still work; managers confirm ownership when approving.` };
+        }
+        return { ...base, status: "ok", detail: "Manager-verified mode. TikTok oEmbed confirms videos exist; ownership is matched to the @handle in the video URL and confirmed by the manager when approving. Staff verify bio codes (Manager → Verifications) and record views." };
+      }
+    } catch (e) {
+      return { ...base, status: "action_needed", detail: `TikTok oEmbed unreachable from this server: ${(e as Error).message}` };
+    }
+    return { ...base, status: "ok", detail: "Manager-verified mode: creators connect by handle, staff verify the bio code (Manager → Verifications) and record views when approving. Video ownership is checked automatically with TikTok's official oEmbed. To switch to automatic OAuth later, register the redirect URI below and set SOCIAL_MANUAL_PLATFORMS without TIKTOK." };
+  }
   if (!process.env.TIKTOK_CLIENT_KEY || !process.env.TIKTOK_CLIENT_SECRET || !process.env.TIKTOK_REDIRECT_URI) {
     return { ...base, status: "not_configured", detail: "TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET / TIKTOK_REDIRECT_URI are not all set." };
   }

@@ -106,6 +106,8 @@ enum VideoAvailability {
 enum SnapshotSource {
   PLATFORM_API
   MOCK_PROVIDER
+  /// Recorded by ClipEarn staff (manager-verified platforms without API access).
+  MANUAL_ENTRY
 }
 
 enum LedgerEventType {
@@ -255,6 +257,8 @@ model SocialAccount {
   verificationMethod    VerificationMethod  @default(BIO_CODE) @map("verification_method")
   verificationAttempts  Int                 @default(0) @map("verification_attempts")
   lastVerificationError String?             @map("last_verification_error")
+  /// Set when a clipper asks staff to check their bio (manager-verified platforms).
+  verificationRequestedAt DateTime?         @map("verification_requested_at")
   accessTokenEncrypted  String?             @map("access_token_encrypted")
   refreshTokenEncrypted String?             @map("refresh_token_encrypted")
   tokenExpiresAt        DateTime?           @map("token_expires_at")

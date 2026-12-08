@@ -87,3 +87,44 @@ describe("mock provider (development only)", () => {
     expect((await p.verifyAccount({ platformUserId: "x", username: "ok_user" }, "clipearn-000000")).verified).toBe(true);
   });
 });
+
+describe("manager-verified provider", () => {
+  it("derives a stable, case-insensitive identity from the handle", async () => {
+    const { ManualProvider } = await import("@/server/providers/social/manual");
+    expect(ManualProvider.idFor("INSTAGRAM", "@Some.Creator")).toBe("handle:instagram:some.creator");
+    const p = new ManualProvider("TIKTOK");
+    const prof = await p.connect("@MyHandle");
+    expect(prof.platformUserId).toBe("handle:tiktok:myhandle");
+    expect(prof.profileUrl).toBe("https://www.tiktok.com/@myhandle");
+    await expect(p.connect("bad handle!")).rejects.toThrow();
+  });
+  it("never auto-verifies — a manager must check the bio", async () => {
+    const { ManualProvider } = await import("@/server/providers/social/manual");
+    expect((await new ManualProvider("INSTAGRAM").verifyAccount()).verified).toBe(false);
+  });
+});
+
+describe("manager-verified TikTok ownership", () => {
+  it("uses oEmbed's author when present, else the URL @handle; never trusts a mismatched handle", async () => {
+    const { vi } = await import("vitest");
+    const { ManualProvider } = await import("@/server/providers/social/manual");
+    const p = new ManualProvider("TIKTOK");
+    const acct = { platformUserId: ManualProvider.idFor("TIKTOK", "me"), username: "me" };
+    const mine = parseVideoUrl("https://www.tiktok.com/@me/video/7312345678901234567");
+    const theirs = parseVideoUrl("https://www.tiktok.com/@someoneelse/video/7312345678901234567");
+
+    // oEmbed without author fields (seen from some server regions) → URL handle.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ html: "<blockquote/>", provider_name: "TikTok" }), { status: 200 })));
+    expect((await p.getVideo(mine, acct)).ownerPlatformUserId).toBe(acct.platformUserId);
+    expect((await p.getVideo(theirs, acct)).ownerPlatformUserId).not.toBe(acct.platformUserId);
+
+    // oEmbed with an author that differs from the URL → the reported author wins.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ author_url: "https://www.tiktok.com/@realowner" }), { status: 200 })));
+    expect((await p.getVideo(mine, acct)).ownerPlatformUserId).toBe(ManualProvider.idFor("TIKTOK", "realowner"));
+
+    // Deleted video → DELETED.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    expect((await p.getVideo(mine, acct)).availability).toBe("DELETED");
+    vi.unstubAllGlobals();
+  });
+});

@@ -5,6 +5,8 @@ import { AppError, Errors, Messages } from "@/server/errors";
 import { logger } from "@/server/logger";
 import {
   getProvider,
+  isManualPlatform,
+  manualPlatforms,
   ProviderNotConfiguredError,
   ProviderRequestError,
   type AccountRef,
@@ -13,7 +15,7 @@ import {
 } from "@/server/providers/social";
 import { audit } from "./audit";
 import { flag } from "./fraud";
-import { notify } from "./notifications";
+import { notify, notifyStaff } from "./notifications";
 
 /** clipearn-xxxxxx — unique, short enough to paste into a bio (spec §17). */
 async function newVerificationCode(): Promise<string> {
@@ -36,6 +38,7 @@ export function publicAccount(a: SocialAccount) {
     verificationMethod: a.verificationMethod,
     verificationCode: a.verificationStatus === "PENDING" ? a.verificationCode : null,
     lastVerificationError: a.lastVerificationError,
+    verificationRequestedAt: a.verificationRequestedAt,
     verifiedAt: a.verifiedAt,
     createdAt: a.createdAt,
   };
@@ -164,6 +167,23 @@ export async function verifyAccount(userId: string, accountId: string, ip: strin
     throw Errors.validation("Reconnect this account to get a new verification code.");
   }
 
+  // Manager-verified platforms: queue the account for a staff bio check.
+  if (isManualPlatform(account.platform)) {
+    const updated = await db.socialAccount.update({
+      where: { id: account.id },
+      data: { verificationRequestedAt: new Date(), lastVerificationError: null, verificationAttempts: { increment: 1 } },
+    });
+    if (!account.verificationRequestedAt) {
+      await notifyStaff({
+        type: "SYSTEM",
+        title: "Account waiting for verification",
+        message: `@${account.username} (${account.platform}) asked for a bio check.`,
+        link: "/manager/verifications",
+      });
+    }
+    return publicAccount(updated);
+  }
+
   let result: { verified: boolean; reason?: string };
   try {
     result = await getProvider(account.platform).verifyAccount(accountRef(account), account.verificationCode);
@@ -185,14 +205,20 @@ export async function verifyAccount(userId: string, accountId: string, ip: strin
     throw new AppError(400, "VERIFICATION_FAILED", result.reason ?? "Verification failed.", { account: publicAccount(updated) });
   }
 
+  return publicAccount(await markVerified(account.id, userId, userId, ip));
+}
+
+/** Shared success path for automatic and manager verification. */
+async function markVerified(accountId: string, ownerId: string, actorId: string, ip: string | null) {
   try {
-    const verified = await db.$transaction(async (tx) => {
+    return await db.$transaction(async (tx) => {
       const a = await tx.socialAccount.update({
-        where: { id: account.id },
+        where: { id: accountId },
         data: {
           verificationStatus: "VERIFIED",
           verifiedAt: new Date(),
           verificationCode: null, // expire the code once used
+          verificationRequestedAt: null,
           lastVerificationError: null,
         },
       });
@@ -201,11 +227,13 @@ export async function verifyAccount(userId: string, accountId: string, ip: strin
         where: { socialAccountId: a.id, availability: "ACCOUNT_DISCONNECTED" },
         data: { availability: "AVAILABLE" },
       });
-      await audit({ actorId: userId, action: "SOCIAL_ACCOUNT_VERIFIED", targetType: "social_account", targetId: a.id, newValue: { platform: a.platform, platformUserId: a.platformUserId }, ip }, tx);
-      await notify(userId, { type: "SOCIAL_VERIFIED", title: "Account verified", message: `@${a.username} on ${a.platform} is verified. You can now submit clips from it.`, link: "/clipper/campaigns" }, tx);
+      await audit(
+        { actorId, action: "SOCIAL_ACCOUNT_VERIFIED", targetType: "social_account", targetId: a.id, newValue: { platform: a.platform, platformUserId: a.platformUserId, by: actorId === ownerId ? "platform" : "manager" }, ip },
+        tx,
+      );
+      await notify(ownerId, { type: "SOCIAL_VERIFIED", title: "Account verified", message: `@${a.username} on ${a.platform} is verified. You can now submit clips from it.`, link: "/clipper/campaigns" }, tx);
       return a;
     });
-    return publicAccount(verified);
   } catch (e) {
     // The partial unique index (one VERIFIED owner per platform account) lost a race.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -213,6 +241,32 @@ export async function verifyAccount(userId: string, accountId: string, ip: strin
     }
     throw e;
   }
+}
+
+/** Staff decision on a manager-verified account (bio checked by a human). */
+export async function staffReviewAccount(actorId: string, accountId: string, approve: boolean, reason: string | null, ip: string | null) {
+  const a = await db.socialAccount.findUnique({ where: { id: accountId } });
+  if (!a) throw Errors.notFound("Social account");
+  if (a.verificationStatus !== "PENDING") throw Errors.validation(`This account is already ${a.verificationStatus.toLowerCase()}.`);
+  if (approve) return publicAccount(await markVerified(a.id, a.userId, actorId, ip));
+  const msg = reason?.trim() || `We couldn't find ${a.verificationCode} in the bio of @${a.username}. Add it and request verification again.`;
+  const updated = await db.$transaction(async (tx) => {
+    const u = await tx.socialAccount.update({ where: { id: a.id }, data: { verificationRequestedAt: null, lastVerificationError: msg } });
+    await audit({ actorId, action: "SOCIAL_ACCOUNT_REJECTED", targetType: "social_account", targetId: a.id, newValue: { reason: msg }, ip }, tx);
+    await notify(a.userId, { type: "SOCIAL_VERIFICATION_FAILED", title: "Verification not approved", message: msg, link: "/clipper/profile" }, tx);
+    return u;
+  });
+  return publicAccount(updated);
+}
+
+/** Accounts waiting for a staff bio check (manager-verified platforms). */
+export async function listPendingVerifications() {
+  return db.socialAccount.findMany({
+    where: { verificationStatus: "PENDING", platform: { in: manualPlatforms() } },
+    orderBy: [{ verificationRequestedAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    take: 200,
+    include: { user: { select: { id: true, username: true, status: true } } },
+  });
 }
 
 /** Disconnect keeps all history; submissions from this account stop accruing until it is re-verified. */

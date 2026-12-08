@@ -53,7 +53,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <AccountRow
                 key={a.id}
                 canEdit={user.status === "ACTIVE"}
-                a={{ ...a, verifiedAt: a.verifiedAt?.toISOString() ?? null }}
+                a={{ ...a, verifiedAt: a.verifiedAt?.toISOString() ?? null, verificationRequestedAt: a.verificationRequestedAt?.toISOString() ?? null, manual: providers.find((p) => p.platform === a.platform)?.manual }}
               />
             ))
           )}

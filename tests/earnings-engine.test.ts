@@ -50,6 +50,10 @@ describe("eligibility", () => {
     expect(baselineFor("FROM_APPROVAL", 20_000, 25_000)).toBe(25_000);
     expect(baselineFor("LIFETIME", 20_000, 25_000)).toBe(0);
   });
+  it("never pays pre-submission views when the submission count is unknown (staff-recorded platforms)", () => {
+    expect(baselineFor("FROM_SUBMISSION", null, 25_000)).toBe(25_000);
+    expect(baselineFor("FROM_SUBMISSION", null, null)).toBe(0);
+  });
   it("is monotonic — a view-count drop never claws back earnings", () => {
     const r = computeAccrual({ ...base, cpm: "1", currentViews: 90_000, previousEligibleViews: 100_000 });
     expect(r.creditedViews).toBe(0);

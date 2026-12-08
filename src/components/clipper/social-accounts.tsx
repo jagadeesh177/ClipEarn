@@ -19,6 +19,9 @@ export interface AccountView {
   verificationCode: string | null;
   lastVerificationError: string | null;
   verifiedAt: string | null;
+  verificationRequestedAt?: string | null;
+  /** Manager-verified platform (no API access): a staff member checks the bio. */
+  manual?: boolean;
 }
 
 export interface ProviderInfo {
@@ -26,6 +29,7 @@ export interface ProviderInfo {
   configured: boolean;
   mock: boolean;
   connectMode: "HANDLE" | "OAUTH";
+  manual?: boolean;
 }
 
 export function AccountRow({ a, canEdit }: { a: AccountView; canEdit: boolean }) {
@@ -57,13 +61,15 @@ export function AccountRow({ a, canEdit }: { a: AccountView; canEdit: boolean })
           <ol className="mt-3 list-decimal space-y-0.5 pl-5 text-xs text-muted">
             <li>Copy the code.</li>
             <li>Add it to your {PLATFORM_NAME[a.platform]} bio and save.</li>
-            <li>Wait approximately 20 seconds.</li>
-            <li>Click Verify.</li>
+            {a.manual ? <li>Click “Request verification” — a ClipEarn manager checks your bio, usually within 24 hours.</li> : <><li>Wait approximately 20 seconds.</li><li>Click Verify.</li></>}
           </ol>
           {a.lastVerificationError && <div className="mt-3"><Notice tone="bad">{a.lastVerificationError}</Notice></div>}
-          {canEdit && (
+          {a.manual && a.verificationRequestedAt && (
+            <div className="mt-3"><Notice tone="info">Waiting for a ClipEarn manager to check your bio. Keep the code in your bio until you're verified.</Notice></div>
+          )}
+          {canEdit && !(a.manual && a.verificationRequestedAt) && (
             <div className="mt-3">
-              <ActionButton endpoint={`/api/social-accounts/${a.id}/verify`} variant="primary">Verify</ActionButton>
+              <ActionButton endpoint={`/api/social-accounts/${a.id}/verify`} variant="primary">{a.manual ? "Request verification" : "Verify"}</ActionButton>
             </div>
           )}
         </div>
@@ -122,7 +128,7 @@ export function AddAccount({ providers }: { providers: ProviderInfo[] }) {
             </div>
           ) : (
             <form onSubmit={connect} className="space-y-3">
-              <Field label={`${PLATFORM_NAME[platform]} handle`} hint={info.mock ? "Development mode: any handle works; handles starting with “nocode” simulate a failed verification." : "Your public handle, e.g. @yourchannel"}>
+              <Field label={`${PLATFORM_NAME[platform]} handle`} hint={info.mock ? "Development mode: any handle works; handles starting with “nocode” simulate a failed verification." : info.manual ? "Your public handle, e.g. @yourname. You'll add a code to your bio and a ClipEarn manager verifies it." : "Your public handle, e.g. @yourchannel"}>
                 <input className={inputClass} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@yourname" required />
               </Field>
               {err && <Notice tone="bad">{err}</Notice>}

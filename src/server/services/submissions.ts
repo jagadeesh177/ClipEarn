@@ -4,10 +4,10 @@ import { parseVideoUrl, PLATFORM_LABEL, VideoUrlError, type ParsedVideoUrl } fro
 import { db, tbl, withTxRetry } from "@/server/db";
 import { AppError, Errors, Messages } from "@/server/errors";
 import { logger } from "@/server/logger";
-import { getProvider, isMockMode, ProviderNotConfiguredError, ProviderRequestError, type VideoInfo } from "@/server/providers/social";
+import { getProvider, isManualPlatform, isMockMode, ProviderNotConfiguredError, ProviderRequestError, type VideoInfo } from "@/server/providers/social";
 import type { SessionUser } from "@/server/auth/session";
 import { audit } from "./audit";
-import { recordViewsAndAccrue } from "./earnings";
+import { maybeNotifyEarnings, recordViewsAndAccrue } from "./earnings";
 import { flag } from "./fraud";
 import { notify } from "./notifications";
 import { accountRef } from "./social-accounts";
@@ -236,14 +236,15 @@ export async function listForReview(f: ReviewFilters) {
   return { items, total };
 }
 
-export async function approveSubmission(actorId: string, id: string, ip: string | null) {
+export async function approveSubmission(actorId: string, id: string, ip: string | null, opts: { views?: number | null } = {}) {
   const pre = await db.submission.findUnique({ where: { id }, include: { socialAccount: true } });
   if (!pre) throw Errors.notFound("Submission");
   if (pre.status !== "PENDING") throw Errors.validation(`This submission is already ${pre.status.toLowerCase()}.`);
 
   // Best-effort fresh view count at approval (needed for FROM_APPROVAL eligibility).
-  let freshViews: number | null = null;
-  try {
+  // Staff-entered count (manager-verified platforms) takes precedence over the provider.
+  let freshViews: number | null = opts.views ?? null;
+  if (freshViews == null) try {
     const parsed = parseVideoUrl(pre.postUrl);
     const v = await getProvider(pre.platform).getVideo(parsed, accountRef(pre.socialAccount));
     freshViews = v.availability === "AVAILABLE" ? v.views : null;
@@ -259,6 +260,9 @@ export async function approveSubmission(actorId: string, id: string, ip: string 
     const claimed = await tx.submission.updateMany({ where: { id, status: "PENDING" }, data: { status: "APPROVED" } });
     if (claimed.count === 0) throw Errors.conflict("ALREADY_REVIEWED", "This submission was already reviewed.");
     const campaign = await tx.campaign.findUniqueOrThrow({ where: { id: pre.campaignId } });
+    if (isManualPlatform(pre.platform) && opts.views == null && campaign.viewEligibilityMode !== "LIFETIME") {
+      throw Errors.validation("Enter the clip’s current view count (from the creator’s insights) to approve it.");
+    }
     const viewsAtApproval = freshViews ?? pre.currentViews;
     const baseline = baselineFor(campaign.viewEligibilityMode, pre.viewsAtSubmission, viewsAtApproval);
     await tx.submission.update({
@@ -270,7 +274,7 @@ export async function approveSubmission(actorId: string, id: string, ip: string 
       data: { approvedClips: { increment: 1 } },
     });
     // Credit any views already eligible (e.g. LIFETIME mode) immediately.
-    const accrual = await recordViewsAndAccrue(tx, id, viewsAtApproval, isMockMode() ? "MOCK_PROVIDER" : "PLATFORM_API");
+    const accrual = await recordViewsAndAccrue(tx, id, viewsAtApproval, opts.views != null ? "MANUAL_ENTRY" : isMockMode() ? "MOCK_PROVIDER" : "PLATFORM_API");
 
     // Referral qualifies on the referred user's first approved clip (spec §41).
     const referral = await tx.referral.findUnique({ where: { referredUserId: pre.userId } });
@@ -283,6 +287,31 @@ export async function approveSubmission(actorId: string, id: string, ip: string 
     return accrual;
   }));
   return result;
+}
+
+/**
+ * Staff-recorded view count for manager-verified platforms (Instagram / TikTok without
+ * API access). Goes through the same earnings engine, budget lock and ledger as automatic
+ * syncs; stored as a MANUAL_ENTRY snapshot and audit-logged with the staff member.
+ */
+export async function recordManualViews(actorId: string, id: string, views: number, ip: string | null) {
+  if (!Number.isInteger(views) || views < 0 || views > 2_000_000_000) throw Errors.validation("Enter a whole number of views.");
+  const s = await db.submission.findUnique({ where: { id }, include: { campaign: { select: { name: true } } } });
+  if (!s) throw Errors.notFound("Submission");
+  if (s.status !== "APPROVED") throw Errors.validation("Views can only be recorded for approved clips.");
+  const accrual = await withTxRetry(() =>
+    db.$transaction(async (tx) => {
+      const r = await recordViewsAndAccrue(tx, id, views, "MANUAL_ENTRY");
+      await tx.submission.update({ where: { id }, data: { lastSyncStatus: "OK", lastSyncError: null, lastSuccessfulSync: new Date() } });
+      await audit(
+        { actorId, action: "VIEWS_RECORDED", targetType: "submission", targetId: id, oldValue: { views: s.currentViews }, newValue: { views, creditedViews: r.creditedViews, amount: r.amount }, ip },
+        tx,
+      );
+      return r;
+    }),
+  );
+  await maybeNotifyEarnings(s.userId, accrual.amount, accrual.creditedViews, s.campaign.name);
+  return accrual;
 }
 
 export async function rejectSubmission(actorId: string, id: string, reason: RejectionReason, note: string | null, ip: string | null) {

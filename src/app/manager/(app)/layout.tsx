@@ -14,6 +14,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
         { href: "/manager/dashboard", label: "Dashboard", icon: "dashboard" },
         { href: "/manager/campaigns", label: "Campaigns", icon: "campaigns" },
         { href: "/manager/submissions", label: "Submissions", icon: "submissions" },
+        { href: "/manager/verifications", label: "Verifications", icon: "gauge" },
         { href: "/manager/clippers", label: "Clippers", icon: "clippers" },
         { href: "/manager/leaderboards", label: "Leaderboards", icon: "leaderboard" },
         { href: "/manager/earnings", label: "Earnings", icon: "earnings" },

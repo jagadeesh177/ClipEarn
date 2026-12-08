@@ -2,7 +2,7 @@ import { parseVideoUrl } from "@/server/domain/video-url";
 import { db, withTxRetry } from "@/server/db";
 import { Messages } from "@/server/errors";
 import { logger } from "@/server/logger";
-import { getProvider, isMockMode, ProviderNotConfiguredError, ProviderRequestError } from "@/server/providers/social";
+import { getProvider, isMockMode, manualPlatforms, ProviderNotConfiguredError, ProviderRequestError } from "@/server/providers/social";
 import { maybeNotifyEarnings, recordViewsAndAccrue } from "./earnings";
 import { flag } from "./fraud";
 import { notifyStaff } from "./notifications";
@@ -21,6 +21,8 @@ export async function dueSubmissionIds(intervalHours: number, limit = 5_000): Pr
       status: "APPROVED",
       availability: { in: ["AVAILABLE", "UNAVAILABLE"] },
       campaign: { status: { in: ["ACTIVE", "PAUSED"] } },
+      // Manager-verified platforms have no automatic view source; staff record their views.
+      ...(isMockMode() ? {} : { platform: { notIn: manualPlatforms() } }),
       OR: [{ lastViewUpdate: null }, { lastViewUpdate: { lt: cutoff } }],
     },
     select: { id: true },

@@ -1,7 +1,9 @@
 import { ClipboardList, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { FilterBar, Pagination, SearchFilter, SelectFilter } from "@/components/filter-bar";
+import { ActionButton } from "@/components/actions";
 import { ReviewDialog } from "@/components/manager/review-dialog";
+import { isManualPlatform } from "@/server/providers/social";
 import { PlatformIcon } from "@/components/ui/platform";
 import { Card, EmptyState, inputClass, PageHeader, StatusBadge, Table, Td, Th } from "@/components/ui/primitives";
 import { date, num } from "@/lib/format";
@@ -68,6 +70,12 @@ export default async function ManagerSubmissions({ searchParams }: { searchParam
                   <Td className="whitespace-nowrap text-xs">{date(s.submittedAt)}</Td>
                   <Td><StatusBadge status={s.status} /></Td>
                   <Td>
+                    <div className="flex flex-wrap gap-1">
+                    {s.status === "APPROVED" && isManualPlatform(s.platform) && (
+                      <ActionButton endpoint={`/api/manager/submissions/${s.id}/views`} promptReason={`Current views for this clip (last recorded: ${s.currentViews.toLocaleString("en-US")}):`} reasonKey="views">
+                        Record views
+                      </ActionButton>
+                    )}
                     <ReviewDialog
                       item={{
                         id: s.id,
@@ -85,8 +93,10 @@ export default async function ManagerSubmissions({ searchParams }: { searchParam
                         openFlags: s._count.fraudFlags,
                         rejectionReason: s.rejectionReason,
                         rejectionNote: s.rejectionNote,
+                        manualViews: isManualPlatform(s.platform),
                       }}
                     />
+                    </div>
                   </Td>
                 </tr>
               ))}
