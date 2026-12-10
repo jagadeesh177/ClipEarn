@@ -180,6 +180,38 @@ export async function listMySubmissions(userId: string, opts: { campaignId?: str
   return { items, nextCursor: hasMore ? items[items.length - 1]!.id : null };
 }
 
+
+/**
+ * Campaigns the clipper took part in that are finished — ended, cancelled, or out of
+ * budget — each with that clipper's own submissions (newest first).
+ */
+export async function listMyCompletedCampaigns(userId: string, opts: { cursor?: string; limit: number }) {
+  const rows = await db.campaignMembership.findMany({
+    where: {
+      userId,
+      campaign: { OR: [{ status: { in: ["ENDED", "CANCELLED"] } }, { budgetExhaustedAt: { not: null } }] },
+    },
+    orderBy: [{ joinedAt: "desc" }, { id: "desc" }],
+    take: opts.limit + 1,
+    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+    include: {
+      campaign: {
+        select: {
+          id: true, name: true, brandName: true, status: true, cpm: true, endDate: true, budgetExhaustedAt: true,
+          submissions: {
+            where: { userId },
+            orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+            include: { socialAccount: { select: { username: true } } },
+          },
+        },
+      },
+    },
+  });
+  const hasMore = rows.length > opts.limit;
+  const items = hasMore ? rows.slice(0, opts.limit) : rows;
+  return { items, nextCursor: hasMore ? items[items.length - 1]!.id : null };
+}
+
 export async function getMySubmission(userId: string, id: string) {
   const s = await db.submission.findUnique({
     where: { id },

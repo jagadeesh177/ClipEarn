@@ -10,7 +10,7 @@ const nav: NavSection[] = [
     items: [
       { href: "/clipper/dashboard", label: "Dashboard", icon: "dashboard" },
       { href: "/clipper/campaigns", label: "Browse Campaigns", icon: "campaigns" },
-      { href: "/clipper/submissions", label: "My Submissions", icon: "submissions" },
+      { href: "/clipper/completed", label: "Completed Campaigns", icon: "submissions" },
       { href: "/clipper/notifications", label: "Notifications", icon: "notifications" },
       { href: "/clipper/profile", label: "Profile & Accounts", icon: "profile" },
       { href: "/clipper/earnings", label: "Earnings", icon: "earnings" },
@@ -22,7 +22,6 @@ const nav: NavSection[] = [
     items: [
       { href: "/clipper/guidelines", label: "Guidelines", icon: "guidelines" },
       { href: "/clipper/leaderboard", label: "Leaderboard", icon: "leaderboard" },
-      { href: "/clipper/chat", label: "ClipEarn Chat", icon: "chat" },
     ],
   },
 ];

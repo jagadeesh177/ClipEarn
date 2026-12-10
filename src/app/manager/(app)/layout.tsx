@@ -21,7 +21,6 @@ export default async function ManagerLayout({ children }: { children: React.Reac
         { href: "/manager/payouts", label: "Payouts", icon: "payouts" },
         { href: "/manager/fraud", label: "Fraud Flags", icon: "fraud" },
         { href: "/manager/notifications", label: "Notifications", icon: "notifications" },
-        { href: "/manager/chat", label: "Support Chat", icon: "chat" },
       ],
     },
     {

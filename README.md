@@ -134,5 +134,5 @@ End-to-end against PostgreSQL (Neon, `?schema=clipearn_v2`, mock social provider
 - **TikTok and Instagram providers** are written against the official API docs but untested; both need approved developer apps. Instagram's `biography` field via Instagram Login should be confirmed for your app's permissions.
 - No DB-backed integration tests yet (auth, duplicate join, unauthorized manager access, payout transitions are covered by code paths, not automated tests).
 - `submissions.paid_views` exists but isn't populated — payouts settle a clipper's balance, not specific views.
-- No ESLint config; brand portal intentionally not built (schema/analytics are ready for it); chat uses polling.
+- No ESLint config; brand portal intentionally not built (schema/analytics are ready for it). Chat was removed (Dec 2026).
 - `npm audit` still reports advisories in dev tooling (Prisma CLI dependencies) and Next's bundled build-time PostCSS.
