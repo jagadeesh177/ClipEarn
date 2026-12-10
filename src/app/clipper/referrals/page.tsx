@@ -15,7 +15,7 @@ export default async function ReferralsPage() {
   const link = `${env().APP_URL}/login?ref=${r.code}`;
   return (
     <>
-      <PageHeader title="Referrals" description="Invite clippers. A referral qualifies once they sign up with your link and get a clip approved." />
+      <PageHeader title="Invite & Earn" description="Invite clippers. A referral qualifies once they sign up with your link and get a clip approved." />
       <Card className="p-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Your referral code</p>
         <p className="mt-1 font-mono text-2xl font-semibold text-brand">{r.code}</p>

@@ -130,3 +130,17 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* When the app shell shows the page title in its top bar, the in-page heading stays
+   in the document for screen readers but is visually hidden (no duplicate titles). */
+main[data-titled] .page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

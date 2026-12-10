@@ -26,6 +26,7 @@ export function ActionButton({
   onDone,
   redirectTo,
   success = "Done",
+  className,
 }: {
   endpoint: string;
   body?: Record<string, unknown>;
@@ -40,6 +41,7 @@ export function ActionButton({
   redirectTo?: string;
   /** Toast shown on success; may depend on the server's response. */
   success?: string | ((result: unknown) => string);
+  className?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function ActionButton({
   };
 
   return (
-    <Button variant={variant} size={size} onClick={run} loading={busy}>
+    <Button variant={variant} size={size} onClick={run} loading={busy} className={className}>
       {children}
     </Button>
   );

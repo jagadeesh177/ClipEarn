@@ -4,7 +4,9 @@ import { CampaignTile } from "@/components/discover/campaign-tile";
 import { DiscoverControls, SortSelect } from "@/components/discover/discover-controls";
 import { FeaturedCarousel } from "@/components/discover/featured-carousel";
 import type { DiscoverCampaign } from "@/components/discover/types";
+import { AppShell } from "@/components/layout/app-shell";
 import { ClipperShell } from "@/components/layout/clipper-shell";
+import { PageHeader, StatCard } from "@/components/ui/primitives";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,29 @@ const SAMPLE: DiscoverCampaign[] = [
 ];
 
 /** DEVELOPMENT ONLY: the clipper shell + Discover with sample data, no login or database. */
-export default function DevShell() {
+export default async function DevShell({ searchParams }: { searchParams: Promise<{ staff?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
+  if ((await searchParams).staff) {
+    return (
+      <AppShell
+        nav={[
+          { title: "Manage", items: [{ href: "/dev/shell", label: "Dashboard", icon: "dashboard" }, { href: "/manager/campaigns", label: "Campaigns", icon: "campaigns" }, { href: "/manager/submissions", label: "Submissions", icon: "submissions" }, { href: "/manager/payouts", label: "Payouts", icon: "payouts" }] },
+          { title: "Admin", items: [{ href: "/manager/settings", label: "Settings", icon: "settings" }] },
+        ]}
+        user={{ username: "demo_admin", avatarUrl: null, role: "ADMIN" }}
+        homeHref="/dev/shell"
+        notificationsHref="/manager/notifications"
+      >
+        <PageHeader title="Dashboard" description="Overview of all campaigns." />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Live campaigns" value="4" />
+          <StatCard label="Pending review" value="12" />
+          <StatCard label="Views this week" value="1.2M" />
+          <StatCard label="Paid out" value="$3,420" />
+        </div>
+      </AppShell>
+    );
+  }
   return (
     <ClipperShell user={{ username: "demo_clipper", avatarUrl: null, role: "CLIPPER" }} balance="$0">
       <Suspense><DiscoverControls /></Suspense>

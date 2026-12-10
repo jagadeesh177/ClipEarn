@@ -33,8 +33,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="rounded-3xl border border-border bg-surface p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center">
             <Link href="/"><Wordmark className="mx-auto h-14" priority /></Link>
-            <h1 className="mt-5 text-2xl font-semibold">Welcome back!</h1>
-            <span className="mt-2 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-medium text-brand">Clipper / UGC Creator</span>
+            <h1 className="mt-6 text-2xl font-bold tracking-tight">Get paid for every view</h1>
+            <p className="mt-2 text-sm text-muted">Post clips for brands on TikTok, Instagram and YouTube.</p>
           </div>
           {error && <div className="mt-6"><Notice tone="bad">{error}</Notice></div>}
           {ref && <p className="mt-6 text-center text-xs text-muted">Invited with code <span className="font-mono text-fg">{ref.toUpperCase()}</span></p>}
@@ -43,12 +43,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               href={`/api/auth/discord${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`}
               className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#5865F2] font-medium text-white transition hover:brightness-110"
             >
-              <DiscordGlyph /> Login with Discord
+              <DiscordGlyph /> Continue with Discord
             </a>
           ) : (
             <div className="mt-6"><Notice tone="warn">Discord login isn&apos;t configured on this server yet (DISCORD_CLIENT_ID / SECRET / REDIRECT_URI).</Notice></div>
           )}
-          <p className="mt-4 text-center text-xs text-muted">New here? Logging in creates your ClipEarn profile automatically.</p>
+          <p className="mt-4 text-center text-xs text-muted">New here? Continuing creates your ClipEarn profile automatically. By continuing you agree to our <Link href="/guidelines" className="underline hover:text-fg">Guidelines</Link>.</p>
           {devLoginEnabled() && <DevLogin roles={["CLIPPER"]} />}
         </div>
         <p className="mt-6 text-center text-sm text-muted">

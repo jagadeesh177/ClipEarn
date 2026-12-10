@@ -41,9 +41,17 @@ const MENU = [
 
 /** Title shown in the top bar for the main sections (other pages carry their own header). */
 const TITLES: [string, string][] = [
+  ["/clipper/campaigns/", ""], // campaign detail has its own heading
   ["/clipper/campaigns", "Discover"],
   ["/clipper/my-campaigns", "My Campaigns"],
   ["/clipper/earnings", "Balance"],
+  ["/clipper/referrals", "Invite & Earn"],
+  ["/clipper/dashboard", "Dashboard"],
+  ["/clipper/profile", "Profile & accounts"],
+  ["/clipper/notifications", "Notifications"],
+  ["/clipper/leaderboard", "Leaderboard"],
+  ["/clipper/guidelines", "Guidelines"],
+  ["/clipper/submissions", "Clip details"],
 ];
 
 const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
@@ -122,7 +130,7 @@ export function ClipperShell({ user, balance, devBanner, children }: { user: She
     router.refresh();
   };
 
-  const title = TITLES.find(([p]) => isActive(pathname, p))?.[1];
+  const title = TITLES.find(([p]) => (p.endsWith("/") ? pathname.startsWith(p) : isActive(pathname, p)))?.[1];
   const rowBase = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition";
 
   const sidebar = (compact: boolean) => (
@@ -233,13 +241,13 @@ export function ClipperShell({ user, balance, devBanner, children }: { user: She
           <button className="rounded-lg p-2 text-muted hover:bg-surface-2 lg:hidden" onClick={() => setDrawer(true)} aria-label="Open menu">
             <Menu size={20} />
           </button>
-          <h1 className="flex-1 truncate text-xl font-bold tracking-tight">{title}</h1>
+          <p className="flex-1 truncate text-xl font-bold tracking-tight">{title}</p>
           <Link href="/clipper/earnings" className="tabular inline-flex h-9 items-center rounded-xl border border-border px-3.5 text-sm font-semibold hover:border-brand/60" title="Available balance">
             {balance}
           </Link>
           <NotificationBell href="/clipper/notifications" />
         </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8">{children}</main>
+        <main data-titled={title ? "" : undefined} className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8">{children}</main>
       </div>
     </div>
   );
