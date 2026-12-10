@@ -34,7 +34,7 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
-  BRAND_CONTACT_EMAIL: z.string().default("brands@example.com"),
+  BRAND_CONTACT_EMAIL: z.string().default("clipearnbusiness@gmail.com"),
 });
 
 export type Env = z.infer<typeof schema>;

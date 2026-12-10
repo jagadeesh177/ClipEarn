@@ -13,7 +13,7 @@ const sections: { id: string; title: string; body: string[] }[] = [
   { id: "prohibited", title: "Prohibited behaviour", body: ["Buying views, bots or engagement pods; reposting other clippers' clips; submitting videos you don't own; misleading or hateful content; ignoring a campaign's prohibited-content list."] },
   { id: "fraud", title: "Fraud rules", body: ["We flag duplicate videos, shared accounts, suspicious view spikes, deleted or private videos and repeated rejections for human review. Accounts are never banned automatically by one signal, but confirmed fraud leads to suspension or a ban and forfeiture of affected earnings. Financial records are always preserved."] },
   { id: "copyright", title: "Copyright", body: ["Only use source material the campaign provides or authorises. Don't include copyrighted music or footage the platform doesn't license for your use. Clips removed for copyright stop earning."] },
-  { id: "appeal", title: "Appeals", body: ["If you think a rejection, flag or account action is wrong, contact the ClipEarn team with the submission link. A different manager will review it. Decisions and reasons are recorded in our audit log."] },
+  { id: "appeal", title: "Appeals", body: ["If you think a rejection, flag or account action is wrong, email the ClipEarn team at clipearnbusiness@gmail.com with the submission link. A different manager will review it. Decisions and reasons are recorded in our audit log."] },
 ];
 
 export function GuidelinesContent() {
