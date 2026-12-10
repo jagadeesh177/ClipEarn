@@ -20,7 +20,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LogoMark } from "@/components/brand/logo";
+import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { cn } from "@/lib/cn";
 import { NotificationBell } from "./notification-bell";
 import type { ShellUser } from "./app-shell";
@@ -127,13 +127,15 @@ export function ClipperShell({ user, balance, devBanner, children }: { user: She
 
   const sidebar = (compact: boolean) => (
     <div className="flex h-full flex-col p-3">
-      <div className={cn("mb-4 flex items-center px-2 py-2", compact ? "justify-center" : "justify-between")}>
+      <div className={cn("mb-4 flex items-center px-2 py-2", compact ? "flex-col gap-3" : "justify-between")}>
+        {compact && (
+          <Link href="/clipper/campaigns" aria-label="ClipEarn home">
+            <LogoMark className="h-10 w-10 text-base" />
+          </Link>
+        )}
         {!compact && (
-          <Link href="/clipper/campaigns" className="flex items-center gap-2.5 font-semibold">
-            <LogoMark />
-            <span className="text-lg tracking-tight">
-              Clip<span className="text-brand">Earn</span>
-            </span>
+          <Link href="/clipper/campaigns" className="flex items-center">
+            <Wordmark className="text-[22px]" />
           </Link>
         )}
         <button onClick={toggleCollapsed} className="hidden rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg lg:inline-flex" aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DevLogin } from "@/components/auth/dev-login";
 import { ManagerLoginForm } from "@/components/auth/manager-login-form";
-import { LogoMark } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/logo";
 import { discordConfigured } from "@/server/auth/discord";
 import { getCurrentUser, isStaff } from "@/server/auth/session";
 import { devLoginEnabled } from "@/server/env";
@@ -19,7 +19,7 @@ export default async function ManagerLogin() {
       <div className="w-full max-w-sm">
         <div className="rounded-3xl border border-border bg-surface p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center">
-            <Link href="/"><LogoMark className="h-12 w-12" /></Link>
+            <Link href="/"><Wordmark className="text-4xl" /></Link>
             <h1 className="mt-5 text-2xl font-semibold">Manager Login</h1>
             <span className="mt-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-medium text-accent">Campaign Manager / Admin</span>
           </div>

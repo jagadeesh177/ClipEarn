@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DevLogin } from "@/components/auth/dev-login";
-import { LogoMark } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/logo";
 import { Notice } from "@/components/ui/primitives";
 import { discordConfigured } from "@/server/auth/discord";
 import { getCurrentUser } from "@/server/auth/session";
@@ -32,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="w-full max-w-sm">
         <div className="rounded-3xl border border-border bg-surface p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center">
-            <Link href="/"><LogoMark className="h-12 w-12" /></Link>
+            <Link href="/"><Wordmark className="text-4xl" /></Link>
             <h1 className="mt-5 text-2xl font-semibold">Welcome back!</h1>
             <span className="mt-2 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-medium text-brand">Clipper / UGC Creator</span>
           </div>

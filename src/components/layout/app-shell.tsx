@@ -27,7 +27,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { LogoMark } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/logo";
 import { cn } from "@/lib/cn";
 import { NotificationBell } from "./notification-bell";
 
@@ -123,11 +123,8 @@ export function AppShell({
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link href={homeHref} className="flex items-center gap-2.5 px-5 py-5 font-semibold">
-        <LogoMark />
-        <span className="text-lg">
-          Clip<span className="text-brand">Earn</span>
-        </span>
+      <Link href={homeHref} className="flex items-center px-5 py-5">
+        <Wordmark className="text-[22px]" />
       </Link>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2">
         {nav.map((section) => (
