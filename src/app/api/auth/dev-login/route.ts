@@ -18,5 +18,5 @@ export const POST = handler(async (req) => {
   const user = await db.user.findFirst({ where: { isDevData: true, role, status: "ACTIVE" }, orderBy: { createdAt: "asc" } });
   if (!user) throw Errors.validation("No demo user for that role. Run `npm run db:seed` first.");
   await createSession(user.id);
-  return { ok: true, redirect: role === "CLIPPER" ? "/clipper/dashboard" : "/manager/dashboard" };
+  return { ok: true, redirect: role === "CLIPPER" ? "/clipper/campaigns" : "/manager/dashboard" };
 });

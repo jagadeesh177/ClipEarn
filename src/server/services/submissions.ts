@@ -186,10 +186,17 @@ export async function listMySubmissions(userId: string, opts: { campaignId?: str
  * budget — each with that clipper's own submissions (newest first).
  */
 export async function listMyCompletedCampaigns(userId: string, opts: { cursor?: string; limit: number }) {
+  return listMyCampaigns(userId, "completed", opts);
+}
+
+const COMPLETED: Prisma.CampaignWhereInput = { OR: [{ status: { in: ["ENDED", "CANCELLED"] } }, { budgetExhaustedAt: { not: null } }] };
+
+/** Joined campaigns, split into still-running ("active") and finished ("completed"), with the clipper's clips. */
+export async function listMyCampaigns(userId: string, kind: "active" | "completed", opts: { cursor?: string; limit: number }) {
   const rows = await db.campaignMembership.findMany({
     where: {
       userId,
-      campaign: { OR: [{ status: { in: ["ENDED", "CANCELLED"] } }, { budgetExhaustedAt: { not: null } }] },
+      campaign: kind === "completed" ? COMPLETED : { NOT: COMPLETED },
     },
     orderBy: [{ joinedAt: "desc" }, { id: "desc" }],
     take: opts.limit + 1,
@@ -198,6 +205,7 @@ export async function listMyCompletedCampaigns(userId: string, opts: { cursor?: 
       campaign: {
         select: {
           id: true, name: true, brandName: true, status: true, cpm: true, endDate: true, budgetExhaustedAt: true,
+          imageUrl: true, category: true, totalBudget: true, usedBudget: true,
           submissions: {
             where: { userId },
             orderBy: [{ submittedAt: "desc" }, { id: "desc" }],

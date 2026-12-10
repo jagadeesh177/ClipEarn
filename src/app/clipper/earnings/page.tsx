@@ -2,7 +2,7 @@ import { Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PayoutMethodForm, RequestPayoutButton } from "@/components/clipper/payout-controls";
-import { Card, CardHeader, EmptyState, PageHeader, Progress, StatCard, StatusBadge, Table, Td, Th } from "@/components/ui/primitives";
+import { Card, CardHeader, EmptyState, Progress, StatCard, StatusBadge, Table, Td, Th } from "@/components/ui/primitives";
 import { date, dateTime, num, usd } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -10,7 +10,7 @@ import { getBalance, listLedger } from "@/server/services/earnings";
 import { listMyPayouts, maskDestination } from "@/server/services/payouts";
 import { getSettings } from "@/server/services/settings";
 
-export const metadata: Metadata = { title: "Earnings" };
+export const metadata: Metadata = { title: "Balance" };
 
 export default async function EarningsPage() {
   const user = await requirePageUser();
@@ -27,7 +27,7 @@ export default async function EarningsPage() {
 
   return (
     <>
-      <PageHeader title="Earnings" description="All figures are calculated by ClipEarn from your approved clips' eligible views." />
+      <p className="mb-6 text-sm text-muted">All figures are calculated by ClipEarn from your approved clips' eligible views.</p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total expected" value={usd(b.totalExpected.toString())} hint="All accrued gross earnings" />
         <StatCard label="Paid out" value={usd(b.paidOutNet.toString())} hint={b.inFlightNet.gt(0) ? `${usd(b.inFlightNet.toString())} in progress` : undefined} />

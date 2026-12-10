@@ -105,7 +105,7 @@ export default async function CampaignDetail({ params }: { params: Promise<{ id:
           </Card>
 
           {stats.joined && (
-            <Card>
+            <Card id="submit" className="scroll-mt-24">
               <CardHeader title="Submit a clip" description="Post the clip on your verified account first, then paste the link here." />
               <div className="p-5">
                 {accepting && user.status === "ACTIVE" ? (

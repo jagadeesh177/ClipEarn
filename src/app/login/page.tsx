@@ -23,7 +23,7 @@ function DiscordGlyph() {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ ref?: string; error?: string }> }) {
   const { ref, error } = await searchParams;
   const user = await getCurrentUser();
-  if (user) redirect(user.role === "CLIPPER" ? "/clipper/dashboard" : "/manager/dashboard");
+  if (user) redirect(user.role === "CLIPPER" ? "/clipper/campaigns" : "/manager/dashboard");
   if (ref) await recordReferralClick(ref).catch(() => {});
   const configured = discordConfigured();
 

@@ -24,7 +24,7 @@ export async function runHttp(label: string, base: string, opts: { concurrency?:
     "/clipper/dashboard",
     "/clipper/campaigns",
     `/clipper/campaigns/${campaigns[i % campaigns.length]}`,
-    "/clipper/completed",
+    "/clipper/my-campaigns",
     "/clipper/earnings",
     "/clipper/leaderboard",
     "/clipper/profile",

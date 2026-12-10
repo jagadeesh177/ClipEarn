@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     jar.delete("ce_ref");
     if (user.status === "BANNED") return fail("This account has been banned.");
     await createSession(user.id);
-    const dest = user.role === "CLIPPER" ? "/clipper/dashboard" : "/manager/dashboard";
+    const dest = user.role === "CLIPPER" ? "/clipper/campaigns" : "/manager/dashboard";
     return NextResponse.redirect(new URL(dest, req.url));
   } catch (e) {
     logger.warn("discord callback failed", { error: e });

@@ -1,47 +1,31 @@
-import { AppShell, type NavSection } from "@/components/layout/app-shell";
+import { ClipperShell } from "@/components/layout/clipper-shell";
 import { DevBanner } from "@/components/layout/dev-banner";
 import { requirePageRole } from "@/server/auth/guards";
+import { getBalance } from "@/server/services/earnings";
 
 export const dynamic = "force-dynamic";
 
-const nav: NavSection[] = [
-  {
-    title: "Personal",
-    items: [
-      { href: "/clipper/dashboard", label: "Dashboard", icon: "dashboard" },
-      { href: "/clipper/campaigns", label: "Discover", icon: "campaigns" },
-      { href: "/clipper/completed", label: "Completed Campaigns", icon: "submissions" },
-      { href: "/clipper/notifications", label: "Notifications", icon: "notifications" },
-      { href: "/clipper/profile", label: "Profile & Accounts", icon: "profile" },
-      { href: "/clipper/earnings", label: "Earnings", icon: "earnings" },
-      { href: "/clipper/referrals", label: "Referrals", icon: "referrals" },
-    ],
-  },
-  {
-    title: "All",
-    items: [
-      { href: "/clipper/guidelines", label: "Guidelines", icon: "guidelines" },
-      { href: "/clipper/leaderboard", label: "Leaderboard", icon: "leaderboard" },
-    ],
-  },
-];
+/** "$1,234.5" style pill text; whole dollars drop the cents. */
+function pill(v: string) {
+  const [i, f = ""] = v.split(".");
+  const int = (i || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const cents = (f + "00").slice(0, 2);
+  return `$${int}${cents === "00" ? "" : `.${cents}`}`;
+}
 
 export default async function ClipperLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageRole(["CLIPPER"], "/login");
+  const balance = await getBalance(user.id)
+    .then((b) => pill(b.availableNet.toFixed(2)))
+    .catch(() => "$—");
   return (
-    <AppShell
-      nav={nav}
-      user={{ username: user.username, avatarUrl: user.avatarUrl, role: user.role }}
-      homeHref="/clipper/dashboard"
-      notificationsHref="/clipper/notifications"
-      devBanner={<DevBanner />}
-    >
+    <ClipperShell user={{ username: user.username, avatarUrl: user.avatarUrl, role: user.role }} balance={balance} devBanner={<DevBanner />}>
       {user.status !== "ACTIVE" && (
         <div className="mb-6 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
           Your account is {user.status.toLowerCase()}. You can view your history but can&apos;t join campaigns or submit clips.
         </div>
       )}
       {children}
-    </AppShell>
+    </ClipperShell>
   );
 }

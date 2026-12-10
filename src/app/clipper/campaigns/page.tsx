@@ -6,7 +6,7 @@ import { DiscoverControls, SortSelect } from "@/components/discover/discover-con
 import { FeaturedCarousel } from "@/components/discover/featured-carousel";
 import type { DiscoverCampaign } from "@/components/discover/types";
 import { Pagination } from "@/components/filter-bar";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState } from "@/components/ui/primitives";
 import { PLATFORMS, type PlatformKey } from "@/lib/labels";
 import { requirePageUser } from "@/server/auth/guards";
 import { CAMPAIGN_SORTS, CATEGORIES, discoverRails, listCampaigns, type CampaignSort } from "@/server/services/campaigns";
@@ -65,7 +65,6 @@ export default async function Discover({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Discover" description="Find campaigns that fit your content, post clips, get paid for views." />
       <Suspense>
         <DiscoverControls />
       </Suspense>
