@@ -26,7 +26,7 @@ export default async function CompletedCampaigns({ searchParams }: { searchParam
             icon={<Trophy size={22} />}
             title="No completed campaigns yet."
             description="When a campaign you joined ends or runs out of budget, it moves here with all your clips."
-            action={<LinkButton href="/clipper/campaigns">Browse campaigns</LinkButton>}
+            action={<LinkButton href="/clipper/campaigns">Discover campaigns</LinkButton>}
           />
         </Card>
       ) : (

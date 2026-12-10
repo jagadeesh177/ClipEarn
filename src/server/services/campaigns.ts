@@ -1,4 +1,4 @@
-import { Prisma, type CampaignStatus, type Platform, type Role } from "@prisma/client";
+import { Prisma, type CampaignCategory, type CampaignStatus, type Platform, type Role } from "@prisma/client";
 import { z } from "zod";
 import { D } from "@/server/domain/money";
 import { requirementsSchema } from "@/server/domain/requirements";
@@ -8,6 +8,7 @@ import { audit } from "./audit";
 import { notify } from "./notifications";
 
 const PLATFORMS = ["INSTAGRAM", "TIKTOK", "YOUTUBE"] as const;
+export const CATEGORIES = ["CLIPPING", "MUSIC", "LOGO", "UGC"] as const;
 const money = (max: number) =>
   z
     .union([z.string(), z.number()])
@@ -21,6 +22,8 @@ export const campaignInputSchema = z
     brandName: z.string().trim().min(1).max(120),
     description: z.string().trim().min(10).max(5000),
     imageUrl: z.string().trim().url().max(500).startsWith("https://").optional().or(z.literal("")),
+    category: z.enum(CATEGORIES).default("CLIPPING"),
+    isFeatured: z.boolean().default(false),
     startDate: z.coerce.date().optional().nullable(),
     endDate: z.coerce.date().optional().nullable(),
     cpm: money(1000),
@@ -45,6 +48,8 @@ function toData(input: CampaignInput) {
     brandName: input.brandName,
     description: input.description,
     imageUrl: input.imageUrl || null,
+    category: input.category,
+    isFeatured: input.isFeatured,
     startDate: input.startDate ?? null,
     endDate: input.endDate ?? null,
     cpm: D(input.cpm),
@@ -138,10 +143,22 @@ export async function changeCampaignStatus(actor: { id: string; role: Role }, id
 
 /* ── Read models ─────────────────────────────────────────────────────── */
 
+export const CAMPAIGN_SORTS = ["popular", "newest", "highest_pay", "ending_soon"] as const;
+export type CampaignSort = (typeof CAMPAIGN_SORTS)[number];
+
+const SORT_ORDER: Record<CampaignSort, Prisma.CampaignOrderByWithRelationInput[]> = {
+  popular: [{ memberships: { _count: "desc" } }, { createdAt: "desc" }],
+  newest: [{ createdAt: "desc" }],
+  highest_pay: [{ cpm: "desc" }, { createdAt: "desc" }],
+  ending_soon: [{ endDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+};
+
 export interface CampaignListFilters {
   search?: string;
   platform?: Platform;
   status?: CampaignStatus;
+  category?: CampaignCategory;
+  sort?: CampaignSort;
   skip: number;
   take: number;
 }
@@ -178,12 +195,13 @@ export async function listCampaigns(filters: CampaignListFilters, opts: { forCli
   const where: Prisma.CampaignWhereInput = {
     ...statusWhere,
     ...(filters.platform ? { allowedPlatforms: { has: filters.platform } } : {}),
+    ...(filters.category ? { category: filters.category } : {}),
     ...(filters.search
       ? { OR: [{ name: { contains: filters.search, mode: "insensitive" } }, { brandName: { contains: filters.search, mode: "insensitive" } }] }
       : {}),
   };
   const [rows, total, budgetAgg] = await Promise.all([
-    db.campaign.findMany({ where, orderBy: [{ status: "asc" }, { createdAt: "desc" }], skip: filters.skip, take: filters.take }),
+    db.campaign.findMany({ where, orderBy: [{ status: "asc" }, ...SORT_ORDER[filters.sort ?? "newest"]], skip: filters.skip, take: filters.take }),
     db.campaign.count({ where }),
     db.campaign.aggregate({ where: { status: "ACTIVE" }, _sum: { totalBudget: true, usedBudget: true }, _count: { _all: true } }),
   ]);
@@ -205,6 +223,37 @@ export async function listCampaigns(filters: CampaignListFilters, opts: { forCli
       joined: joined.has(c.id),
     })),
   };
+}
+
+/**
+ * Discover rails for a clipper: Featured (manager-picked, else best-paying with budget
+ * left) and For You (live campaigns on platforms the clipper has a verified account for,
+ * not yet joined).
+ */
+export async function discoverRails(userId: string) {
+  const live: Prisma.CampaignWhereInput = { status: "ACTIVE", budgetExhaustedAt: null };
+  const [picked, accounts, joined] = await Promise.all([
+    db.campaign.findMany({ where: { ...live, isFeatured: true }, orderBy: { createdAt: "desc" }, take: 8 }),
+    db.socialAccount.findMany({ where: { userId, verificationStatus: "VERIFIED" }, select: { platform: true } }),
+    db.campaignMembership.findMany({ where: { userId }, select: { campaignId: true } }),
+  ]);
+  const featured = picked.length
+    ? picked
+    : await db.campaign.findMany({ where: live, orderBy: [{ cpm: "desc" }, { createdAt: "desc" }], take: 5 });
+  const platforms = [...new Set(accounts.map((a) => a.platform))];
+  const joinedIds = joined.map((m) => m.campaignId);
+  const forYou = await db.campaign.findMany({
+    where: {
+      ...live,
+      id: { notIn: joinedIds },
+      ...(platforms.length ? { allowedPlatforms: { hasSome: platforms } } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 12,
+  });
+  const joinedSet = new Set(joinedIds);
+  const shape = (c: (typeof featured)[number]) => ({ ...c, remainingBudget: c.totalBudget.sub(c.usedBudget), joined: joinedSet.has(c.id) });
+  return { featured: featured.map(shape), forYou: forYou.map(shape) };
 }
 
 export async function getCampaign(id: string, opts: { staff?: boolean } = {}) {

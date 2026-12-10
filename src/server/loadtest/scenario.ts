@@ -212,6 +212,8 @@ export async function runScenario(label: string) {
       brandName: c.brandName,
       description: c.description,
       imageUrl: "",
+      category: c.category,
+      isFeatured: c.isFeatured,
       startDate: c.startDate,
       endDate: c.endDate,
       cpm: c.cpm.mul(2).toString(),

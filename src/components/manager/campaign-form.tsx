@@ -8,11 +8,16 @@ import { api } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { ELIGIBILITY_LABEL, PLATFORM_NAME, PLATFORMS, type PlatformKey } from "@/lib/labels";
 
+export type CampaignCategoryKey = "CLIPPING" | "MUSIC" | "LOGO" | "UGC";
+const CATEGORY_OPTIONS: [CampaignCategoryKey, string][] = [["CLIPPING", "Clipping"], ["MUSIC", "Music"], ["LOGO", "Logo"], ["UGC", "UGC"]];
+
 export interface CampaignFormValues {
   name: string;
   brandName: string;
   description: string;
   imageUrl: string;
+  category: CampaignCategoryKey;
+  isFeatured: boolean;
   startDate: string;
   endDate: string;
   cpm: string;
@@ -38,7 +43,7 @@ export interface CampaignFormValues {
 }
 
 export const emptyCampaign: CampaignFormValues = {
-  name: "", brandName: "", description: "", imageUrl: "", startDate: "", endDate: "", cpm: "1.00", totalBudget: "", minimumViewsForPayout: "0",
+  name: "", brandName: "", description: "", imageUrl: "", category: "CLIPPING", isFeatured: false, startDate: "", endDate: "", cpm: "1.00", totalBudget: "", minimumViewsForPayout: "0",
   maximumViewsPerClip: "", maxSubmissionsPerUser: "", allowedPlatforms: ["TIKTOK", "INSTAGRAM", "YOUTUBE"], viewEligibilityMode: "FROM_SUBMISSION",
   allowCrossCampaign: true, payoutProgressCopy: "", requiredContent: "", requiredSpeaker: "", requiredHashtags: "", requiredMentions: "", videoLength: "",
   captionRequirements: "", platformRequirements: "", qualityRequirements: "", watermarkRules: "", contentRules: "", prohibitedContent: "",
@@ -60,6 +65,8 @@ function toPayload(v: CampaignFormValues) {
     brandName: v.brandName,
     description: v.description,
     imageUrl: v.imageUrl,
+    category: v.category,
+    isFeatured: v.isFeatured,
     startDate: toIso(v.startDate),
     endDate: toIso(v.endDate),
     cpm: v.cpm,
@@ -126,6 +133,15 @@ export function CampaignForm({ initial, campaignId, status }: { initial: Campaig
           <Field label="Brand name"><input className={inputClass} required {...text("brandName")} /></Field>
           <div className="md:col-span-2"><Field label="Description"><textarea className={ta} required minLength={10} {...text("description")} /></Field></div>
           <Field label="Campaign image / logo URL" hint="https:// image URL (optional)"><input className={inputClass} type="url" {...text("imageUrl")} /></Field>
+          <Field label="Category" hint="Clippers filter Discover by this.">
+            <select className={inputClass} value={v.category} onChange={(e) => set("category", e.target.value as CampaignCategoryKey)}>
+              {CATEGORY_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+          <label className="flex items-center gap-2 self-end rounded-xl border border-border px-3 py-2.5 text-sm">
+            <input type="checkbox" checked={v.isFeatured} onChange={(e) => set("isFeatured", e.target.checked)} />
+            Feature at the top of Discover
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Start date"><input className={inputClass} type="datetime-local" {...text("startDate")} /></Field>
             <Field label="End date"><input className={inputClass} type="datetime-local" {...text("endDate")} /></Field>

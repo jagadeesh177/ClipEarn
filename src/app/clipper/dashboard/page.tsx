@@ -40,7 +40,7 @@ export default async function ClipperDashboard({ searchParams }: { searchParams:
               icon={<LineChart size={22} />}
               title="Your earnings chart will appear once you start earning."
               description="Join a campaign, submit a clip and get it approved — views sync about every 8 hours."
-              action={<LinkButton href="/clipper/campaigns">Browse campaigns</LinkButton>}
+              action={<LinkButton href="/clipper/campaigns">Discover campaigns</LinkButton>}
             />
           )}
         </div>

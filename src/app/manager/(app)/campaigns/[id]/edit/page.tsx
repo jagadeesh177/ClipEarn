@@ -24,6 +24,8 @@ export default async function EditCampaign({ params }: { params: Promise<{ id: s
     brandName: c.brandName,
     description: c.description,
     imageUrl: c.imageUrl ?? "",
+    category: c.category,
+    isFeatured: c.isFeatured,
     startDate: c.startDate?.toISOString() ?? "",
     endDate: c.endDate?.toISOString() ?? "",
     cpm: c.cpm.toString(),

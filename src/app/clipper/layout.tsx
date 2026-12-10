@@ -9,7 +9,7 @@ const nav: NavSection[] = [
     title: "Personal",
     items: [
       { href: "/clipper/dashboard", label: "Dashboard", icon: "dashboard" },
-      { href: "/clipper/campaigns", label: "Browse Campaigns", icon: "campaigns" },
+      { href: "/clipper/campaigns", label: "Discover", icon: "campaigns" },
       { href: "/clipper/completed", label: "Completed Campaigns", icon: "submissions" },
       { href: "/clipper/notifications", label: "Notifications", icon: "notifications" },
       { href: "/clipper/profile", label: "Profile & Accounts", icon: "profile" },
