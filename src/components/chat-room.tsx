@@ -2,7 +2,8 @@
 
 import { Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, inputClass, Notice } from "@/components/ui/primitives";
+import { Button, inputClass } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -22,7 +23,7 @@ export function ChatRoom({ channels }: { channels: readonly string[] }) {
   const [channel, setChannel] = useState(channels[0]!);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
-  const [err, setErr] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,13 +51,15 @@ export function ChatRoom({ channels }: { channels: readonly string[] }) {
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    setErr(null);
+    setSending(true);
     try {
       const r = await api<{ message: Msg }>("/api/chat", { body: { channel, body: text } });
       setMessages((m) => [...m, r.message]);
       setText("");
     } catch (x) {
-      setErr((x as Error).message);
+      toast.error((x as Error).message);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -88,9 +91,8 @@ export function ChatRoom({ channels }: { channels: readonly string[] }) {
       </div>
       <form onSubmit={send} className="flex gap-2 border-t border-border p-3">
         <input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={`Message #${channel}`} />
-        <Button type="submit" aria-label="Send"><Send size={16} /></Button>
+        <Button type="submit" aria-label="Send" loading={sending}>{!sending && <Send size={16} />}</Button>
       </form>
-      {err && <div className="px-3 pb-3"><Notice tone="bad">{err}</Notice></div>}
     </div>
   );
 }

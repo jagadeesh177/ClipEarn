@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CopyButton } from "@/components/actions";
-import { Button, Field, inputClass, Notice } from "@/components/ui/primitives";
+import { Button, Field, inputClass } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 
@@ -47,7 +48,6 @@ export function PlatformAppsForm({ initial }: { initial: PlatformAppsView }) {
     verifyFileContent: "",
   });
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
   const igReady = !!ig.appId && (initial.instagram.hasSecret || !!ig.secret);
   const ttReady = !!tt.clientKey && (initial.tiktok.hasSecret || !!tt.secret);
@@ -55,7 +55,6 @@ export function PlatformAppsForm({ initial }: { initial: PlatformAppsView }) {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMsg(null);
     try {
       await api("/api/admin/integrations", {
         method: "PUT",
@@ -72,10 +71,10 @@ export function PlatformAppsForm({ initial }: { initial: PlatformAppsView }) {
       });
       setIg((v) => ({ ...v, secret: "" }));
       setTt((v) => ({ ...v, secret: "", verifyFileContent: "" }));
-      setMsg({ tone: "ok", text: "Saved. Changes apply within 30 seconds. The Integrations check below shows the result." });
+      toast.success("Saved. Changes apply within 30 seconds. The Integrations check below shows the result.");
       router.refresh();
     } catch (x) {
-      setMsg({ tone: "bad", text: (x as Error).message });
+      toast.error((x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -135,9 +134,7 @@ export function PlatformAppsForm({ initial }: { initial: PlatformAppsView }) {
         )}
         <ModeToggle value={tt.mode} onChange={(mode) => setTt({ ...tt, mode })} ready={ttReady} />
       </section>
-
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save platform apps"}</Button>
+      <Button type="submit" loading={busy}>Save platform apps</Button>
     </form>
   );
 }

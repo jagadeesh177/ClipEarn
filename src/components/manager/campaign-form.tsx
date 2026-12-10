@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, CardHeader, Field, inputClass, Notice } from "@/components/ui/primitives";
+import { Button, Card, CardHeader, Field, inputClass } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { ELIGIBILITY_LABEL, PLATFORM_NAME, PLATFORMS, type PlatformKey } from "@/lib/labels";
@@ -91,13 +92,11 @@ export function CampaignForm({ initial, campaignId, status }: { initial: Campaig
   // Dates arrive as UTC ISO strings and are edited in the manager's local timezone.
   const [v, setV] = useState(() => ({ ...initial, startDate: isoToLocal(initial.startDate), endDate: isoToLocal(initial.endDate) }));
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const set = <K extends keyof CampaignFormValues>(k: K, val: CampaignFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
   const text = (k: keyof CampaignFormValues) => ({ value: v[k] as string, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(k, e.target.value as never) });
 
   const save = async (publish: boolean) => {
     setBusy(publish ? "publish" : "save");
-    setErr(null);
     try {
       if (campaignId) {
         await api(`/api/manager/campaigns/${campaignId}`, { method: "PUT", body: { campaign: toPayload(v) } });
@@ -107,9 +106,10 @@ export function CampaignForm({ initial, campaignId, status }: { initial: Campaig
         const r = await api<{ id: string }>("/api/manager/campaigns", { body: { publish, campaign: toPayload(v) } });
         router.push(`/manager/campaigns/${r.id}`);
       }
+      toast.success(publish ? "Campaign published" : campaignId ? "Changes saved" : "Draft saved");
       router.refresh();
     } catch (e) {
-      setErr((e as Error).message);
+      toast.error((e as Error).message);
       setBusy(null);
     }
   };
@@ -183,15 +183,14 @@ export function CampaignForm({ initial, campaignId, status }: { initial: Campaig
         </div>
       </Card>
 
-      {err && <Notice tone="bad">{err}</Notice>}
       <div className="flex flex-wrap gap-3">
         {(!campaignId || status === "DRAFT") && (
           <>
-            <Button type="submit" variant="secondary" disabled={!!busy}>{busy === "save" ? "Saving…" : "Save Draft"}</Button>
-            <Button type="button" disabled={!!busy} onClick={() => save(true)}>{busy === "publish" ? "Publishing…" : "Publish Campaign"}</Button>
+            <Button type="submit" variant="secondary" disabled={!!busy && busy !== "save"} loading={busy === "save"}>Save Draft</Button>
+            <Button type="button" disabled={!!busy && busy !== "publish"} loading={busy === "publish"} onClick={() => save(true)}>Publish Campaign</Button>
           </>
         )}
-        {campaignId && status !== "DRAFT" && <Button type="submit" disabled={!!busy}>{busy ? "Saving…" : "Save changes"}</Button>}
+        {campaignId && status !== "DRAFT" && <Button type="submit" loading={!!busy}>Save changes</Button>}
       </div>
     </form>
   );

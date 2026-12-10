@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -24,8 +25,22 @@ export function buttonClass({ variant = "primary", size = "md" }: BtnProps = {})
   );
 }
 
-export function Button({ variant, size, className, ...props }: ComponentProps<"button"> & BtnProps) {
-  return <button className={cn(buttonClass({ variant, size }), className)} {...props} />;
+/** Inline spinner shown inside buttons while their action runs. */
+export function Spinner({ className }: { className?: string }) {
+  return <Loader2 className={cn("h-4 w-4 shrink-0 animate-spin", className)} aria-hidden />;
+}
+
+/**
+ * `loading` shows a spinner next to the (unchanged) label and disables the button, so
+ * the layout doesn't jump and double-submits are impossible.
+ */
+export function Button({ variant, size, className, loading, disabled, children, ...props }: ComponentProps<"button"> & BtnProps & { loading?: boolean }) {
+  return (
+    <button className={cn(buttonClass({ variant, size }), className)} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+      {loading && <Spinner />}
+      {children}
+    </button>
+  );
 }
 
 export function LinkButton({ variant, size, className, ...props }: ComponentProps<typeof Link> & BtnProps) {

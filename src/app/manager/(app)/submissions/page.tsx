@@ -72,7 +72,7 @@ export default async function ManagerSubmissions({ searchParams }: { searchParam
                   <Td>
                     <div className="flex flex-wrap gap-1">
                     {s.status === "APPROVED" && isManualPlatform(s.platform) && (
-                      <ActionButton endpoint={`/api/manager/submissions/${s.id}/views`} promptReason={`Current views for this clip (last recorded: ${s.currentViews.toLocaleString("en-US")}):`} reasonKey="views">
+                      <ActionButton endpoint={`/api/manager/submissions/${s.id}/views`} success="Views recorded — earnings updated" promptReason={`Current views for this clip (last recorded: ${s.currentViews.toLocaleString("en-US")}):`} reasonKey="views">
                         Record views
                       </ActionButton>
                     )}

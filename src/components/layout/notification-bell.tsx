@@ -4,6 +4,8 @@ import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -50,9 +52,14 @@ export function NotificationBell({ href }: { href: string }) {
   }, []);
 
   const readAll = async () => {
-    await api("/api/notifications/read-all", { method: "POST", body: {} });
-    await load();
-    router.refresh();
+    try {
+      await api("/api/notifications/read-all", { method: "POST", body: {} });
+      toast.success("All notifications marked as read");
+      await load();
+      router.refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   };
 
   const openItem = async (n: Item) => {
@@ -87,7 +94,16 @@ export function NotificationBell({ href }: { href: string }) {
             )}
           </div>
           <ul className="max-h-96 overflow-y-auto">
-            {items === null && <li className="px-4 py-6 text-center text-sm text-muted">Loading…</li>}
+            {items === null &&
+              [0, 1, 2].map((i) => (
+                <li key={i} className="flex gap-3 px-4 py-3" aria-hidden>
+                  <Skeleton className="mt-1.5 h-2 w-2" />
+                  <span className="flex-1">
+                    <Skeleton className="h-3.5 w-1/2" />
+                    <Skeleton className="mt-2 h-3 w-5/6" />
+                  </span>
+                </li>
+              ))}
             {items?.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted">You're all caught up.</li>}
             {items?.map((n) => (
               <li key={n.id}>

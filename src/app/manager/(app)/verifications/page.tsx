@@ -56,7 +56,7 @@ export default async function VerificationsPage() {
               <div className="flex flex-wrap gap-1">
                 <ActionButton
                   endpoint={`/api/manager/social-accounts/${a.id}/review`}
-                  body={{ approve: true }}
+                  body={{ approve: true }} success="Account verified"
                   variant="success"
                   confirm={`Confirm you opened @${a.username} and saw ${a.verificationCode} in the bio?`}
                 >
@@ -64,7 +64,7 @@ export default async function VerificationsPage() {
                 </ActionButton>
                 <ActionButton
                   endpoint={`/api/manager/social-accounts/${a.id}/review`}
-                  body={{ approve: false }}
+                  body={{ approve: false }} success="Verification rejected — the clipper was notified"
                   variant="danger"
                   promptReason="Note for the clipper (e.g. code not found in bio):"
                 >

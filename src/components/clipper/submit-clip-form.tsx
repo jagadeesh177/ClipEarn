@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PlatformIcon } from "@/components/ui/platform";
 import { Button, Field, inputClass, Notice } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { PLATFORM_NAME, type PlatformKey } from "@/lib/labels";
 
@@ -32,7 +33,6 @@ export function SubmitClipForm({ campaignId, accounts, allowed }: { campaignId: 
   const [accountId, setAccountId] = useState(verified[0]?.id ?? "");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const detected = useMemo(() => detectPlatform(url), [url]);
   const selected = verified.find((a) => a.id === accountId);
   const mismatch = detected && selected && detected !== selected.platform;
@@ -50,14 +50,13 @@ export function SubmitClipForm({ campaignId, accounts, allowed }: { campaignId: 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMsg(null);
     try {
       await api("/api/submissions", { body: { campaignId, socialAccountId: accountId, url } });
       setUrl("");
-      setMsg({ tone: "ok", text: "Submitted! Your clip is pending review." });
+      toast.success("Clip submitted — it's now pending review.");
       router.refresh();
     } catch (err) {
-      setMsg({ tone: "bad", text: (err as Error).message });
+      toast.error((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -81,9 +80,8 @@ export function SubmitClipForm({ campaignId, accounts, allowed }: { campaignId: 
         </div>
       </Field>
       {mismatch && <Notice tone="warn">That looks like a {PLATFORM_NAME[detected!]} link, but the selected account is on {PLATFORM_NAME[selected!.platform]}.</Notice>}
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <Button type="submit" disabled={busy || !url || !!mismatch} className="w-full sm:w-auto">
-        {busy ? "Checking video…" : "Submit"}
+      <Button type="submit" disabled={!url || !!mismatch} loading={busy} className="w-full sm:w-auto">
+        Submit
       </Button>
     </form>
   );

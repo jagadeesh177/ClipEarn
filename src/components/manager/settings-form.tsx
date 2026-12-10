@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Field, inputClass, Notice } from "@/components/ui/primitives";
+import { Button, Field, inputClass } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 
 export interface SettingsValues {
@@ -16,13 +17,11 @@ export interface SettingsValues {
 export function SettingsForm({ initial, editable }: { initial: SettingsValues; editable: boolean }) {
   const router = useRouter();
   const [v, setV] = useState({ ...initial, payoutMethods: initial.payoutMethods.join(", ") });
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMsg(null);
     try {
       await api("/api/admin/settings", {
         method: "PUT",
@@ -34,10 +33,10 @@ export function SettingsForm({ initial, editable }: { initial: SettingsValues; e
           impossibleViewIncrease: Number(v.impossibleViewIncrease),
         },
       });
-      setMsg({ tone: "ok", text: "Settings saved. The change is in the audit log." });
+      toast.success("Settings saved. The change is in the audit log.");
       router.refresh();
     } catch (x) {
-      setMsg({ tone: "bad", text: (x as Error).message });
+      toast.error((x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -56,8 +55,7 @@ export function SettingsForm({ initial, editable }: { initial: SettingsValues; e
       <Field label="View spike multiplier" hint="Flag when views grow this many times in one sync"><input type="number" min={2} className={inputClass} {...num("viewSpikeMultiplier")} /></Field>
       <Field label="Impossible view increase" hint="Hold accrual and flag above this jump per sync"><input type="number" min={100000} className={inputClass} {...num("impossibleViewIncrease")} /></Field>
       <div className="md:col-span-2">
-        {msg && <div className="mb-3"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
-        {editable ? <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save settings"}</Button> : <p className="text-xs text-muted">Only admins can change platform settings.</p>}
+        {editable ? <Button type="submit" loading={busy}>Save settings</Button> : <p className="text-xs text-muted">Only admins can change platform settings.</p>}
       </div>
     </form>
   );
@@ -66,27 +64,25 @@ export function SettingsForm({ initial, editable }: { initial: SettingsValues; e
 /** Signed-in staff set their own email + password for /manager/login. */
 export function OwnCredentialsForm({ currentEmail, hasPassword }: { currentEmail: string | null; hasPassword: boolean }) {
   const router = useRouter();
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
     if (fd.get("password") !== fd.get("confirm")) {
-      setMsg({ tone: "bad", text: "The new passwords don't match." });
+      toast.error("The new passwords don't match.");
       return;
     }
     setBusy(true);
-    setMsg(null);
     try {
       await api("/api/manager/me/credentials", {
         body: { loginEmail: fd.get("loginEmail"), password: fd.get("password"), currentPassword: fd.get("currentPassword") || undefined },
       });
       form.reset();
-      setMsg({ tone: "ok", text: "Saved. You can now sign in at /manager/login with this email and password." });
+      toast.success("Saved. You can now sign in at /manager/login with this email and password.");
       router.refresh();
     } catch (x) {
-      setMsg({ tone: "bad", text: (x as Error).message });
+      toast.error((x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -102,8 +98,7 @@ export function OwnCredentialsForm({ currentEmail, hasPassword }: { currentEmail
       <Field label="New password" hint="At least 12 characters"><input name="password" type="password" required minLength={12} autoComplete="new-password" className={inputClass} /></Field>
       <Field label="Confirm new password"><input name="confirm" type="password" required minLength={12} autoComplete="new-password" className={inputClass} /></Field>
       <div className="md:col-span-2">
-        {msg && <div className="mb-3"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : hasPassword ? "Update login" : "Set email & password"}</Button>
+        <Button type="submit" loading={busy}>{hasPassword ? "Update login" : "Set email & password"}</Button>
       </div>
     </form>
   );
@@ -111,21 +106,19 @@ export function OwnCredentialsForm({ currentEmail, hasPassword }: { currentEmail
 
 export function CreateStaffForm() {
   const router = useRouter();
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
     setBusy(true);
-    setMsg(null);
     try {
       await api("/api/admin/managers", { body: Object.fromEntries(fd.entries()) });
       form.reset();
-      setMsg({ tone: "ok", text: "Staff account created. Share the password through a secure channel." });
+      toast.success("Staff account created. Share the password through a secure channel.");
       router.refresh();
     } catch (x) {
-      setMsg({ tone: "bad", text: (x as Error).message });
+      toast.error((x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -139,8 +132,7 @@ export function CreateStaffForm() {
         <select name="role" className={inputClass} defaultValue="MANAGER"><option value="MANAGER">Manager</option><option value="ADMIN">Admin</option></select>
       </Field>
       <div className="md:col-span-2">
-        {msg && <div className="mb-3"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
-        <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create staff account"}</Button>
+        <Button type="submit" loading={busy}>Create staff account</Button>
       </div>
     </form>
   );

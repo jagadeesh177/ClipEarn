@@ -45,8 +45,8 @@ export default async function FraudPage({ searchParams }: { searchParams: Promis
                   <Td>
                     {status === "OPEN" ? (
                       <div className="flex flex-wrap gap-1">
-                        <ActionButton endpoint={`/api/admin/fraud-flags/${f.id}/resolve`} body={{ outcome: "RESOLVED" }} promptReason="Resolution note (action taken):" reasonKey="resolution" variant="success">Resolve</ActionButton>
-                        <ActionButton endpoint={`/api/admin/fraud-flags/${f.id}/resolve`} body={{ outcome: "DISMISSED" }} promptReason="Why is this a false positive?" reasonKey="resolution" variant="ghost">Dismiss</ActionButton>
+                        <ActionButton endpoint={`/api/admin/fraud-flags/${f.id}/resolve`} body={{ outcome: "RESOLVED" }} success="Flag resolved" promptReason="Resolution note (action taken):" reasonKey="resolution" variant="success">Resolve</ActionButton>
+                        <ActionButton endpoint={`/api/admin/fraud-flags/${f.id}/resolve`} body={{ outcome: "DISMISSED" }} success="Flag dismissed" promptReason="Why is this a false positive?" reasonKey="resolution" variant="ghost">Dismiss</ActionButton>
                       </div>
                     ) : (
                       <p className="text-xs text-muted">{f.resolution}{f.resolvedBy && ` — ${f.resolvedBy.username}`}</p>

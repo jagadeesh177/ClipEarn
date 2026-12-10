@@ -14,7 +14,7 @@ export async function NotificationsPage({ userId, cursor }: { userId: string; cu
       <PageHeader
         title="Notifications"
         description={unread ? `${unread} unread` : "You're all caught up."}
-        action={unread > 0 ? <ActionButton endpoint="/api/notifications/read-all">Mark all as read</ActionButton> : null}
+        action={unread > 0 ? <ActionButton endpoint="/api/notifications/read-all" success="All notifications marked as read">Mark all as read</ActionButton> : null}
       />
       <Card>
         {page.items.length === 0 ? (
@@ -31,7 +31,7 @@ export async function NotificationsPage({ userId, cursor }: { userId: string; cu
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   {n.link && <Link href={n.link} className="text-xs text-brand hover:underline">Open</Link>}
-                  {!n.readAt && <ActionButton endpoint={`/api/notifications/${n.id}/read`} variant="ghost">Mark as read</ActionButton>}
+                  {!n.readAt && <ActionButton endpoint={`/api/notifications/${n.id}/read`} success="Marked as read" variant="ghost">Mark as read</ActionButton>}
                 </div>
               </li>
             ))}

@@ -54,7 +54,7 @@ export default async function CampaignDetail({ params }: { params: Promise<{ id:
           stats.joined ? (
             <Badge tone="ok">Already Joined</Badge>
           ) : campaign.status === "ACTIVE" && user.status === "ACTIVE" ? (
-            <ActionButton endpoint={`/api/campaigns/${id}/join`} variant="primary" size="md">
+            <ActionButton endpoint={`/api/campaigns/${id}/join`} success="Joined campaign" variant="primary" size="md">
               + Join Campaign
             </ActionButton>
           ) : null

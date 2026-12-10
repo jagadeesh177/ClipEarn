@@ -46,7 +46,7 @@ export default async function ManagerCampaign({ params }: { params: Promise<{ id
         action={
           <div className="flex flex-wrap gap-2">
             {ACTIONS[campaign.status]!.map((x) => (
-              <ActionButton key={x.action} endpoint={`/api/manager/campaigns/${id}/status`} body={{ action: x.action }} variant={x.variant} size="md" confirm={x.confirm}>
+              <ActionButton key={x.action} endpoint={`/api/manager/campaigns/${id}/status`} body={{ action: x.action }} success={({ publish: "Campaign published", pause: "Campaign paused", resume: "Campaign resumed", end: "Campaign ended", cancel: "Campaign cancelled" } as Record<string, string>)[x.action]} variant={x.variant} size="md" confirm={x.confirm}>
                 {x.label}
               </ActionButton>
             ))}

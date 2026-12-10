@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlatformIcon } from "@/components/ui/platform";
 import { Button, Field, inputClass, Notice, StatusBadge } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { dateTime, num } from "@/lib/format";
 import { REJECTION_LABEL, REJECTION_REASONS, type PlatformKey } from "@/lib/labels";
@@ -37,18 +38,17 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
   const [note, setNote] = useState("");
   const [views, setViews] = useState("");
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
-  const [err, setErr] = useState<string | null>(null);
 
   const act = async (kind: "approve" | "reject") => {
     setBusy(kind);
-    setErr(null);
     try {
       if (kind === "approve") await api(`/api/manager/submissions/${item.id}/approve`, { body: { confirmed, views: item.manualViews && views !== "" ? Number(views) : null } });
       else await api(`/api/manager/submissions/${item.id}/reject`, { body: { reason, note: note || null } });
+      toast.success(kind === "approve" ? "Clip approved — the clipper was notified" : "Clip rejected — the clipper was notified");
       setOpen(false);
       router.refresh();
     } catch (e) {
-      setErr((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -114,8 +114,8 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
                         <input className={inputClass + " mt-1"} inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value.replace(/[^0-9]/g, ""))} placeholder="e.g. 12500" />
                       </Field>
                     )}
-                    <Button variant="success" className="mt-3 w-full" disabled={!confirmed || !!busy || (item.manualViews && views === "")} onClick={() => act("approve")}>
-                      {busy === "approve" ? "Approving…" : "APPROVE"}
+                    <Button variant="success" className="mt-3 w-full" disabled={!confirmed || busy === "reject" || (item.manualViews && views === "")} loading={busy === "approve"} onClick={() => act("approve")}>
+                      APPROVE
                     </Button>
                   </div>
                   <div className="rounded-2xl border border-bad/30 p-4">
@@ -126,13 +126,12 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
                       </select>
                     </Field>
                     <textarea className={inputClass + " mt-2 h-16 py-2"} placeholder={reason === "OTHER" ? "Describe the reason (required)" : "Note for the clipper (optional)"} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-                    <Button variant="danger" className="mt-3 w-full" disabled={!reason || (reason === "OTHER" && !note.trim()) || !!busy} onClick={() => act("reject")}>
-                      {busy === "reject" ? "Rejecting…" : "REJECT"}
+                    <Button variant="danger" className="mt-3 w-full" disabled={!reason || (reason === "OTHER" && !note.trim()) || busy === "approve"} loading={busy === "reject"} onClick={() => act("reject")}>
+                      REJECT
                     </Button>
                   </div>
                 </div>
               )}
-              {err && <Notice tone="bad">{err}</Notice>}
             </div>
           </div>
         </div>

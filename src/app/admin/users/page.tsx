@@ -54,12 +54,12 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
                   {u.id !== me?.id && (
                     <div className="flex flex-wrap gap-1">
                       {ROLES.filter((r) => r !== u.role).map((r) => (
-                        <ActionButton key={r} endpoint={`/api/admin/users/${u.id}/role`} body={{ role: r }} confirm={`Change ${u.username}'s role to ${r}?`} variant="ghost">→ {r.toLowerCase()}</ActionButton>
+                        <ActionButton key={r} endpoint={`/api/admin/users/${u.id}/role`} body={{ role: r }} success={`Role changed to ${r.toLowerCase()}`} confirm={`Change ${u.username}'s role to ${r}?`} variant="ghost">→ {r.toLowerCase()}</ActionButton>
                       ))}
                       {u.status !== "BANNED" ? (
-                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "BANNED" }} promptReason="Ban reason:" variant="danger">Ban</ActionButton>
+                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "BANNED" }} success="User banned" promptReason="Ban reason:" variant="danger">Ban</ActionButton>
                       ) : (
-                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "ACTIVE" }} promptReason="Reason for lifting the ban:">Unban</ActionButton>
+                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "ACTIVE" }} success="Ban lifted" promptReason="Reason for lifting the ban:">Unban</ActionButton>
                       )}
                     </div>
                   )}

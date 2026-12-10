@@ -55,14 +55,14 @@ export default async function ClippersPage({ searchParams }: { searchParams: Pro
                   <Td>
                     <div className="flex flex-wrap gap-1">
                       {u.status === "ACTIVE" ? (
-                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "SUSPENDED" }} promptReason={`Reason for suspending ${u.username}:`} variant="danger">Suspend</ActionButton>
+                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "SUSPENDED" }} success="User suspended" promptReason={`Reason for suspending ${u.username}:`} variant="danger">Suspend</ActionButton>
                       ) : (
                         (u.status === "SUSPENDED" || me?.role === "ADMIN") && (
-                          <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "ACTIVE" }} promptReason={`Reason for reactivating ${u.username}:`}>Reactivate</ActionButton>
+                          <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "ACTIVE" }} success="Account reactivated" promptReason={`Reason for reactivating ${u.username}:`}>Reactivate</ActionButton>
                         )
                       )}
                       {me?.role === "ADMIN" && u.status !== "BANNED" && (
-                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "BANNED" }} promptReason={`Reason for banning ${u.username} (history is kept):`} variant="danger">Ban</ActionButton>
+                        <ActionButton endpoint={`/api/manager/users/${u.id}/status`} body={{ status: "BANNED" }} success="User banned" promptReason={`Reason for banning ${u.username} (history is kept):`} variant="danger">Ban</ActionButton>
                       )}
                     </div>
                   </Td>

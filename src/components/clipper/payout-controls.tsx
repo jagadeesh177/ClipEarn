@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActionButton } from "@/components/actions";
-import { Button, Field, inputClass, Notice } from "@/components/ui/primitives";
+import { Button, Field, inputClass } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 
 const METHOD_LABEL: Record<string, string> = { PAYPAL: "PayPal (email)", WISE: "Wise (email)", USDC: "USDC (wallet address)", BANK_TRANSFER: "Bank transfer (IBAN / account)" };
@@ -14,7 +15,6 @@ export function PayoutMethodForm({ methods, current, masked }: { methods: string
   const [method, setMethod] = useState(current ?? methods[0] ?? "");
   const [destination, setDestination] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
 
   if (!editing) {
     return (
@@ -31,14 +31,14 @@ export function PayoutMethodForm({ methods, current, masked }: { methods: string
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setErr(null);
     try {
       await api("/api/users/me/payout-method", { method: "PUT", body: { method, destination } });
       setEditing(false);
       setDestination("");
+      toast.success("Payout method saved");
       router.refresh();
     } catch (x) {
-      setErr((x as Error).message);
+      toast.error((x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -54,9 +54,8 @@ export function PayoutMethodForm({ methods, current, masked }: { methods: string
       <Field label="Destination" hint="Stored encrypted. Only payout staff can see it in full.">
         <input className={inputClass} value={destination} onChange={(e) => setDestination(e.target.value)} required minLength={3} maxLength={200} />
       </Field>
-      {err && <Notice tone="bad">{err}</Notice>}
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save payout method"}</Button>
+        <Button type="submit" loading={busy}>Save payout method</Button>
         {current && <Button type="button" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
       </div>
     </form>
@@ -66,7 +65,7 @@ export function PayoutMethodForm({ methods, current, masked }: { methods: string
 export function RequestPayoutButton({ disabled, label }: { disabled: boolean; label: string }) {
   if (disabled) return <Button disabled>{label}</Button>;
   return (
-    <ActionButton endpoint="/api/payouts" variant="primary" size="md" confirm={`${label}? The amount is calculated by ClipEarn from your available balance.`}>
+    <ActionButton endpoint="/api/payouts" success="Payout requested — you'll be notified when it's sent" variant="primary" size="md" confirm={`${label}? The amount is calculated by ClipEarn from your available balance.`}>
       {label}
     </ActionButton>
   );

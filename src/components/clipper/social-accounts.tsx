@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ActionButton, CopyButton } from "@/components/actions";
 import { PlatformIcon } from "@/components/ui/platform";
 import { Button, Field, inputClass, Notice, StatusBadge } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { date } from "@/lib/format";
 import { PLATFORM_NAME, PLATFORMS, type PlatformKey } from "@/lib/labels";
@@ -46,7 +47,7 @@ export function AccountRow({ a, canEdit }: { a: AccountView; canEdit: boolean })
         </div>
         <StatusBadge status={a.verificationStatus} />
         {canEdit && (
-          <ActionButton endpoint={`/api/social-accounts/${a.id}/disconnect`} variant="ghost" confirm={`Disconnect @${a.username}? Approved clips from it will stop earning until you reconnect.`}>
+          <ActionButton endpoint={`/api/social-accounts/${a.id}/disconnect`} success="Account disconnected" variant="ghost" confirm={`Disconnect @${a.username}? Approved clips from it will stop earning until you reconnect.`}>
             Disconnect
           </ActionButton>
         )}
@@ -69,7 +70,7 @@ export function AccountRow({ a, canEdit }: { a: AccountView; canEdit: boolean })
           )}
           {canEdit && !(a.manual && a.verificationRequestedAt) && (
             <div className="mt-3">
-              <ActionButton endpoint={`/api/social-accounts/${a.id}/verify`} variant="primary">{a.manual ? "Request verification" : "Verify"}</ActionButton>
+              <ActionButton endpoint={`/api/social-accounts/${a.id}/verify`} success={(r) => ((r as { account?: { verificationStatus?: string } }).account?.verificationStatus === "VERIFIED" ? "Account verified — you can submit clips now" : "Verification requested — a manager will check your bio")} variant="primary">{a.manual ? "Request verification" : "Verify"}</ActionButton>
             </div>
           )}
         </div>
@@ -83,21 +84,20 @@ export function AddAccount({ providers }: { providers: ProviderInfo[] }) {
   const [platform, setPlatform] = useState<PlatformKey | null>(null);
   const [handle, setHandle] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const info = providers.find((p) => p.platform === platform);
 
   const connect = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!platform) return;
     setBusy(true);
-    setErr(null);
     try {
       await api("/api/social-accounts", { body: { platform, handle } });
       setHandle("");
       setPlatform(null);
+      toast.success("Account connected — add the code to your bio, then verify.");
       router.refresh();
     } catch (x) {
-      setErr((x as Error).message);
+      toast.error((x as Error).message);
     } finally {
       setBusy(false);
     }
@@ -108,7 +108,7 @@ export function AddAccount({ providers }: { providers: ProviderInfo[] }) {
       <p className="mb-3 text-sm font-medium">Add New Account</p>
       <div className="flex flex-wrap gap-2">
         {PLATFORMS.map((p) => (
-          <Button key={p} variant={platform === p ? "primary" : "secondary"} size="sm" onClick={() => { setPlatform(p); setErr(null); }}>
+          <Button key={p} variant={platform === p ? "primary" : "secondary"} size="sm" onClick={() => setPlatform(p)}>
             <Plus size={14} /> {PLATFORM_NAME[p]}
           </Button>
         ))}
@@ -131,8 +131,7 @@ export function AddAccount({ providers }: { providers: ProviderInfo[] }) {
               <Field label={`${PLATFORM_NAME[platform]} handle`} hint={info.mock ? "Development mode: any handle works; handles starting with “nocode” simulate a failed verification." : info.manual ? "Your public handle, e.g. @yourname. You'll add a code to your bio and a ClipEarn manager verifies it." : "Your public handle, e.g. @yourchannel"}>
                 <input className={inputClass} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@yourname" required />
               </Field>
-              {err && <Notice tone="bad">{err}</Notice>}
-              <Button type="submit" disabled={busy}>{busy ? "Looking up…" : "Connect"}</Button>
+              <Button type="submit" loading={busy}>Connect</Button>
             </form>
           )}
         </div>

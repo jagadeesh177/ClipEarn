@@ -4,6 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/primitives";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
@@ -24,6 +25,7 @@ export function ActionButton({
   reasonKey = "reason",
   onDone,
   redirectTo,
+  success = "Done",
 }: {
   endpoint: string;
   body?: Record<string, unknown>;
@@ -36,10 +38,11 @@ export function ActionButton({
   reasonKey?: string;
   onDone?: (result: unknown) => void;
   redirectTo?: string;
+  /** Toast shown on success; may depend on the server's response. */
+  success?: string | ((result: unknown) => string);
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const run = async () => {
     if (confirm && !window.confirm(confirm)) return;
@@ -50,26 +53,23 @@ export function ActionButton({
       payload = { ...body, [reasonKey]: reason.trim() };
     }
     setBusy(true);
-    setError(null);
     try {
       const r = await api(endpoint, { method, body: payload });
+      toast.success(typeof success === "function" ? success(r) : success);
       onDone?.(r);
       if (redirectTo) router.push(redirectTo);
       router.refresh();
     } catch (e) {
-      setError((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <span className="inline-flex flex-col items-start">
-      <Button variant={variant} size={size} onClick={run} disabled={busy}>
-        {busy ? "Working…" : children}
-      </Button>
-      {error && <span className="mt-1 max-w-xs text-xs text-bad">{error}</span>}
-    </span>
+    <Button variant={variant} size={size} onClick={run} loading={busy}>
+      {children}
+    </Button>
   );
 }
 

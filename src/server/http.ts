@@ -52,6 +52,18 @@ export function errorResponse(e: unknown, req?: NextRequest): Response {
       { status: 409 },
     );
   }
+  // Database unreachable / waking up (serverless Postgres cold start, pool exhausted):
+  // tell the user it's temporary instead of a generic failure.
+  if (
+    e instanceof Prisma.PrismaClientInitializationError ||
+    (e instanceof Prisma.PrismaClientKnownRequestError && ["P1001", "P1002", "P1017", "P2024"].includes(e.code))
+  ) {
+    logger.warn("database temporarily unavailable", { path: req?.nextUrl.pathname, error: e });
+    return NextResponse.json(
+      { error: { code: "DB_UNAVAILABLE", message: "Our database is waking up — please try again in a few seconds." } },
+      { status: 503, headers: { "Retry-After": "5" } },
+    );
+  }
   logger.error("unhandled api error", { path: req?.nextUrl.pathname, error: e });
   return NextResponse.json(
     { error: { code: "INTERNAL", message: "Something went wrong on our side. Please try again." } },
