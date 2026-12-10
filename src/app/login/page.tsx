@@ -32,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="w-full max-w-sm">
         <div className="rounded-3xl border border-border bg-surface p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center">
-            <Link href="/"><Wordmark className="text-4xl" /></Link>
+            <Link href="/"><Wordmark className="mx-auto h-14" priority /></Link>
             <h1 className="mt-5 text-2xl font-semibold">Welcome back!</h1>
             <span className="mt-2 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-medium text-brand">Clipper / UGC Creator</span>
           </div>

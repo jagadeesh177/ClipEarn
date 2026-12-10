@@ -130,12 +130,12 @@ export function ClipperShell({ user, balance, devBanner, children }: { user: She
       <div className={cn("mb-4 flex items-center px-2 py-2", compact ? "flex-col gap-3" : "justify-between")}>
         {compact && (
           <Link href="/clipper/campaigns" aria-label="ClipEarn home">
-            <LogoMark className="h-10 w-10 text-base" />
+            <LogoMark className="h-11 w-11" />
           </Link>
         )}
         {!compact && (
           <Link href="/clipper/campaigns" className="flex items-center">
-            <Wordmark className="text-[22px]" />
+            <Wordmark className="h-8" priority />
           </Link>
         )}
         <button onClick={toggleCollapsed} className="hidden rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg lg:inline-flex" aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}>

@@ -124,7 +124,7 @@ export function AppShell({
   const sidebar = (
     <div className="flex h-full flex-col">
       <Link href={homeHref} className="flex items-center px-5 py-5">
-        <Wordmark className="text-[22px]" />
+        <Wordmark className="h-8" priority />
       </Link>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2">
         {nav.map((section) => (
